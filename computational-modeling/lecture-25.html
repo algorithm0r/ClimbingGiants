@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lecture 25 — State as a vector</title>
+<title>Lecture 25 — State as a vector in Euler examples</title>
 
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
-<link rel="stylesheet" href="css/blocks.css?v=20261113083220">
-<link rel="stylesheet" href="css/demos.css?v=20261113083220">
+<link rel="stylesheet" href="css/blocks.css?v=20261127134427">
+<link rel="stylesheet" href="css/demos.css?v=20261127134427">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
         onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}]})"></script>
@@ -699,6 +699,8 @@ body.inclass .deck-slide.fitting{display:flex; visibility:hidden}
   .msd .restmark{stroke:#cfc7b8;stroke-width:1;stroke-dasharray:3 3}
   .msd text.k{fill:#5F7038} .msd text.c{fill:#8A6508} .msd text.clock{font-size:13px;fill:#b0443a}
   .cgs .thin{fill:none;stroke:#7a7466;stroke-width:.8}
+  .cgs text.halo{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+  .demrow{display:grid;grid-template-columns:1.15fr 1fr;gap:2vw;align-items:center;width:100%} .demrow video{display:block;width:100%;height:auto} .demcol{display:flex;flex-direction:column;align-items:center}
   .cgs .frame{fill:#fff;stroke:#7a7466;stroke-width:1.3} .cgs .redot{fill:#b0443a;stroke:#fff;stroke-width:1.3}
   .cgs text.acc{fill:var(--course-accent-dark)}
   .uses{display:block;width:100%;max-width:min(100%,120vh);margin:0 auto}
@@ -726,22 +728,25 @@ body.inclass .deck-slide.fitting{display:flex; visibility:hidden}
   .idm .road{stroke:#b0a99c;stroke-width:1.4} .idm .you{fill:#f3e2c2;stroke:#b8860b;stroke-width:1.2} .idm .ahead{fill:#e8e2d6;stroke:#5b564d;stroke-width:1.2}
   .idm .arr{stroke:#6b655a;stroke-width:1.5} .idm .gap{stroke:#5F7038;stroke-width:1.5}
   .cgs .cartr{fill:none;stroke:#8f897c;stroke-width:.7} .cgs .rectr{fill:none;stroke:#2f2c27;stroke-width:1.6}
+  .road{display:block;width:100%;max-width:min(100%,125vh);margin:0 auto} .road text{font-family:inherit;font-size:12px;fill:var(--warm-gray)} .road text.clock{font-size:14px;fill:#2f2a24;font-weight:600} .road text.tag{fill:#2f2a24} .road text.key{fill:#b0443a}
+  .road .asphalt{fill:#e8e2d6} .road .lane{stroke:#fff;stroke-width:1.2;stroke-dasharray:8 6} .road .view{stroke:#9b9384;stroke-width:1} .road .mc{fill:#b8860b} .road .rc{fill:#2f2c27} .road .slow{fill:#b0443a}
+  .deck-slide .panels .code.lang{font-family:inherit;font-weight:700;color:var(--course-accent-dark)}
   .cgs .recd{fill:#2f2c27;stroke:#fff;stroke-width:1.2} .cgs .modl{stroke:#5F7038;stroke-width:2.4}
   .grain{display:block;width:100%;max-width:min(100%,120vh);margin:0 auto}
   .grain text{font-family:inherit;font-size:13px;fill:#3d3a34} .grain text.big{font-weight:600;fill:#8A6508} .grain text.gl{fill:#8A6508;font-weight:600;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
   .grain .gr{fill:#e8e2d6;stroke:#9b9384;stroke-width:1} .grain .gh{fill:#f3e2c2;stroke:#b8860b;stroke-width:1.8}
-  .grain .mark{stroke:#8A6508;stroke-width:2.2} .grain .ctr{fill:#3d3a34} .grain .vel,.grain .spin{stroke:#8A6508;stroke-width:1.6}
+  .grain .mark{stroke:#8A6508;stroke-width:2.2} .grain .bond{stroke:#5F7038;stroke-width:6;stroke-linecap:round;opacity:.85} .grain .ctr{fill:#3d3a34} .grain .vel,.grain .spin{stroke:#8A6508;stroke-width:1.6}
   .deck-slide .demrun video{display:block;width:100%;max-width:min(100%,125vh);height:auto;margin:0 auto}
   .msd.big{max-width:min(100%,112vh)} .msd.big text{font-size:14px} .msd.big text.sm{font-size:12.5px}
   .msd .ground{stroke:#b0a99c;stroke-width:1.4} .msd .post{stroke:#5b564d;stroke-width:2} .msd text.sm{font-size:11px}
   .msd .ua{stroke:#8A6508;stroke-width:1.8} .msd .fk{stroke:#5F7038;stroke-width:2.4} .msd .fc{stroke:#8A6508;stroke-width:2.4} .msd .fa{stroke:#2f2a24;stroke-width:1.8}</style>
   <div class="head">
     <p class="course">Computational Physical Modeling</p>
-    <p class="say">State as a vector, for a belted occupant and a line of cars</p>
+    <p class="say">State as a vector in Euler examples</p>
   </div>
 </section>
 
-<section class="deck-slide full" data-notes="<p>So here&#x27;s the loop from last video, and the point of this one is that it doesn&#x27;t care what system it&#x27;s running. Three things go into it. First, the state, every number the next step needs. For the ball that was six numbers, three positions and three velocities. Second, the rate function, which takes a time and a state and gives back how fast each of those numbers is changing. That&#x27;s where the physics goes. For the ball it was gravity and drag. And third, the step line, the new state is the old state plus h times the rate.</p><p>For a new system you work out the first two. What does the next step need to know, and how fast does each of those numbers change? The step line you keep. A list of numbers stepped as one thing like this is called a vector, and the state is that vector, whether it&#x27;s 6 numbers, or 2, or 40. And at the end of this video we&#x27;ll look at one with 11,436, a slope of grains held together by cement bonds.</p>">
+<section class="deck-slide full" data-notes="<p>So here&#x27;s the loop from last video, and the point of this one is that it doesn&#x27;t care what system it&#x27;s running. Three things go into it. First, the state, every number the next step needs. For the ball that was six numbers, three positions and three velocities. Second, the rate function, which takes a time and a state and gives back how fast each of those numbers is changing. That&#x27;s where the physics goes. For the ball it was gravity and drag. And third, the step line, the new state is the old state plus h times the rate.</p><p>For a new system you work out the first two. What does the next step need to know, and how fast does each of those numbers change? The step line you keep. A list of numbers stepped as one thing like this is called a vector, and the state is that vector, whether it&#x27;s 6 numbers, or 2, or 40. And at the end of this video we&#x27;ll look at one with more than 19,000, a slope of grains held together by cement bonds.</p>">
   <div class="head">
     <p class="say">Any system written as rates runs on the same loop: <span class="def">choose the state, write its rate function, keep the step line</span>.</p>
   </div>
@@ -750,33 +755,18 @@ body.inclass .deck-slide.fitting{display:flex; visibility:hidden}
   </div>
 </section>
 
-<section class="deck-slide full" data-notes="<p>All right, the first problem. A person in a frontal crash, held by a seat belt. The car hits a barrier at 15.65 meters a second, and we want to know how far forward the person moves relative to the car. That&#x27;s one of the numbers a restraint designer checks, against the room between the person and the inside of the car.</p><p>Roughly, this is a system you&#x27;ve probably met in differential equations, a mass on a spring with a damper. The person is the mass, 75 kilograms. The belt is the spring and the damper, and the other end of the belt is bolted to the car. I&#x27;m reusing k and c for the belt&#x27;s stiffness and damping, which have nothing to do with the drag constant from last video. And I&#x27;m calling the person&#x27;s forward travel relative to the car u. We&#x27;ll build up the physics of this one piece at a time.</p>">
+<section class="deck-slide full" data-notes="<p>All right, the first problem. A person in a frontal crash, held by a seat belt. The car hits a barrier at 15.65 meters a second, and we want to know how far forward the person moves relative to the car. That&#x27;s one of the numbers a restraint designer checks, against the room between the person and the inside of the car.</p><p>Roughly, this is a system you&#x27;ve probably met in differential equations, a mass on a spring with a damper. The person is the mass, 75 kilograms. The belt is the spring and the damper, and the other end of the belt is bolted to the car. I&#x27;m reusing k and c for the belt&#x27;s stiffness and damping, which have nothing to do with the drag constant from last video. And I&#x27;m calling the person&#x27;s forward travel relative to the car u.</p><p>Here&#x27;s where we&#x27;re headed, the model&#x27;s run, slowed down a lot. The person moves forward in the car, the belt stretches, and they swing back, and the curve on the right is u against time. We&#x27;ll build up the physics of this one piece at a time, and come back to this run at the end.</p>">
   <div class="head">
     <p class="say">The first problem finds <span class="def">how far a belted occupant travels forward, relative to the car</span>, when the car hits a barrier at 15.65&nbsp;m/s.</p>
   </div>
   <div class="stage">
-    <svg class="msd" viewBox="0 0 460 180" role="img" aria-label="A car outline with the belt's anchor on the car at the left. A spring for the belt's stiffness, 296 kN/m, and a damper for its damping, 2.8 kN s/m, run from the anchor to a block for the occupant, 75 kg. An arrow above the block points forward, labeled u, travel forward relative to the car.">
-      <defs><marker id="msd-h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6b655a"/></marker></defs>
-      <rect class="car" x="20" y="22" width="420" height="152" rx="10"/>
-      <text x="32" y="40">car</text>
-      <rect class="wall" x="50" y="52" width="16" height="96"/>
-      <text x="58" y="162" text-anchor="middle">belt anchor</text>
-      <path class="spr" d="M66 78H100l8 -12l16 24l16 -24l16 24l16 -24l16 24l16 -24l8 12H270"/>
-      <text class="k" x="168" y="58" text-anchor="middle">belt stiffness k = 296 kN/m</text>
-      <path class="dmp" d="M66 122H150M205 112H150V132H205M178 114V130M178 122H270"/>
-      <text class="c" x="168" y="150" text-anchor="middle">belt damping c = 2.8 kN&#183;s/m</text>
-      <rect class="mass" x="270" y="62" width="90" height="76" rx="4"/>
-      <text x="315" y="96" text-anchor="middle">occupant</text>
-      <text x="315" y="112" text-anchor="middle">m = 75 kg</text>
-      <line class="arr" x1="315" y1="48" x2="420" y2="48" marker-end="url(#msd-h)"/>
-      <text x="368" y="40" text-anchor="middle">u, travel relative to the car</text>
-    </svg>
+    <figure class="figure wide" data-fig="lec25-belt"><div class="fig-body"></div></figure>
   </div>
 </section>
 
 <section class="deck-slide full" data-notes="<p>Before any forces, let&#x27;s be careful about where things are, because two things are moving. The car moves along the road, and I&#x27;ll call its position from a fixed point on the ground x car. The person moves inside the car, and what we want is how far they move forward relative to the car. I&#x27;ll call that u. It&#x27;s zero when they&#x27;re sitting where they started, and positive when they&#x27;ve moved forward toward the dashboard.</p><p>So the person&#x27;s position from the ground is the car&#x27;s position plus u. Strictly it&#x27;s the car&#x27;s position, plus where the seat is in the car, plus u. But the seat doesn&#x27;t move relative to the car, so that piece drops out as soon as we take derivatives, and I&#x27;ll leave it off. That sum is what Newton&#x27;s second law needs, because the law works in a frame fixed to the ground, not one riding along with a car that&#x27;s slamming to a stop.</p>">
   <div class="head">
-    <p class="say">Measured from the ground, the occupant is at <span class="def"><i>x</i><sub>car</sub> + <i>u</i></span>: the car&rsquo;s position plus the travel relative to the car.</p>
+    <p class="say">Measured from the ground, the occupant is at <span class="def">$x_{\text{car}} + u$</span>: the car&rsquo;s position plus the travel relative to the car.</p>
   </div>
   <div class="stage">
     <svg class="msd big" viewBox="0 0 460 190" role="img" aria-label="A fixed marker on the ground at the left. An arrow from it to the car's rear, labeled x car, the car's position from the ground. Inside the car, the occupant's starting place is marked, and an arrow labeled u runs forward from it to where the occupant is now. A long arrow from the ground marker to the occupant is labeled x car plus u.">
@@ -797,7 +787,7 @@ body.inclass .deck-slide.fitting{display:flex; visibility:hidden}
 
 <section class="deck-slide full" data-notes="<p>Now the forces, one at a time. The belt is a strap of webbing, and when the person moves forward it stretches. Stretched webbing pulls back, and for a model we&#x27;ll say it pulls back like a spring, with a force proportional to the stretch. The stretch is u, so the force is k times u, pointing backward, which is why it has a minus sign. k is the stiffness, 296 kilonewtons per meter.</p><p>To get a feel for it, at 10 centimeters of travel that&#x27;s 29.6 kilonewtons. On a 75 kilogram person that&#x27;s an acceleration of about 395 meters per second squared, about 40 times gravity, which we write 40 g. That&#x27;s the scale of the loads in a crash.</p>">
   <div class="head">
-    <p class="say">The belt stretches as the occupant moves forward, and as a spring it <span class="def">pulls back with a force <i>k</i>&nbsp;<i>u</i></span>.</p>
+    <p class="say">The belt stretches as the occupant moves forward, and as a spring it <span class="def">pulls back with a force $k\,u$</span>.</p>
   </div>
   <div class="stage">
     <div class="work" style="font-size:calc(var(--stage-text) * .8);margin-bottom:.3em">
@@ -807,7 +797,7 @@ body.inclass .deck-slide.fitting{display:flex; visibility:hidden}
       <defs><marker id="sp-h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5F7038"/></marker><marker id="sp-u" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8A6508"/></marker></defs>
       <rect class="wall" x="40" y="24" width="16" height="92"/><text x="48" y="134" text-anchor="middle">anchor</text>
       <path class="spr" d="M56 70H90l9 -14l18 28l18 -28l18 28l18 -28l18 28l18 -28l9 14H300"/>
-      <line class="restmark" x1="250" y1="20" x2="250" y2="120"/><text x="250" y="134" text-anchor="middle" class="sm">start</text>
+      <line class="restmark" x1="250" y1="20" x2="250" y2="120"/><text x="246" y="18" text-anchor="end" class="sm">start</text>
       <rect class="mass" x="300" y="40" width="80" height="60" rx="4"/><text x="340" y="75" text-anchor="middle">occupant</text>
       <line class="ua" x1="250" y1="28" x2="298" y2="28" marker-end="url(#sp-u)"/><text class="c" x="274" y="22" text-anchor="middle">u</text>
       <line class="fk" x1="372" y1="114" x2="306" y2="114" marker-end="url(#sp-h)"/><text class="k" x="339" y="134" text-anchor="middle">k u, back toward the anchor</text>
@@ -815,9 +805,10 @@ body.inclass .deck-slide.fitting{display:flex; visibility:hidden}
   </div>
 </section>
 
-<section class="deck-slide full" data-notes="<p>The second force. The belt and the person&#x27;s chest don&#x27;t just stretch, they also soak up energy, so we add a damper, like a shock absorber. A damper pushes back in proportion to how fast it&#x27;s moving, not how far. How fast u changes is its rate, u dot, which we&#x27;ll call w in the code. So the damping force is c times u dot, again pointing back. c is 2.8 kilonewton seconds per meter, so at 1 meter a second relative to the car, that&#x27;s 2.8 kilonewtons.</p><p>So now we have both belt forces. One depends on how far the person has moved, and one on how fast.</p>">
+<section class="deck-slide full" data-notes="<p>The second force. The belt and the person&#x27;s chest don&#x27;t just stretch, they also soak up energy, so we add a damper, like a shock absorber. A damper pushes back in proportion to how fast it&#x27;s moving, not how far. How fast u changes is its rate, which we write u dot. A dot over a letter means its time derivative, so u dot is d u d t, and two dots, u double dot, is the second derivative. Last video we wrote these as d by d t. The dots are the same thing, and they&#x27;re how you&#x27;ve probably seen a spring-mass-damper written in dynamics. In the code we&#x27;ll call u dot w. So the damping force is c times u dot, again pointing back. c is 2.8 kilonewton seconds per meter, so at 1 meter a second relative to the car, that&#x27;s 2.8 kilonewtons.</p><p>So now we have both belt forces. One depends on how far the person has moved, and one on how fast.</p>">
   <div class="head">
-    <p class="say">The belt also soaks up energy, and as a damper it <span class="def">pulls back with a force <i>c</i>&nbsp;<i>u&#775;</i></span>, in proportion to how fast <i>u</i> changes.</p>
+    <p class="say">The belt also soaks up energy, and as a damper it <span class="def">pulls back with a force $c\,\dot u$</span>, in proportion to how fast $u$ changes.</p>
+    <p class="sub">A dot means a time derivative: <i>u&#775;</i> = d<i>u</i>/d<i>t</i> and <i>&uuml;</i> = d&sup2;<i>u</i>/d<i>t</i>&sup2;.</p>
   </div>
   <div class="stage">
     <div class="work" style="font-size:calc(var(--stage-text) * .8);margin-bottom:.3em">
@@ -836,7 +827,7 @@ body.inclass .deck-slide.fitting{display:flex; visibility:hidden}
 
 <section class="deck-slide full" data-notes="<p>Now Newton&#x27;s second law for the person, in the ground frame. Mass times acceleration equals the sum of the forces. The forces are the two belt forces, both pointing back. And the acceleration measured from the ground is the second derivative of x car plus u. The second derivative of x car is the car&#x27;s acceleration, a car, and the second derivative of u is u double dot.</p><p>So m times a car plus u double dot equals minus k u minus c u dot. I&#x27;m leaving out the seat and the airbag, and the belt is the only thing holding them. That&#x27;s the model.</p>">
   <div class="head">
-    <p class="say">Newton&rsquo;s second law from the ground: <span class="def">the mass times (<i>a</i><sub>car</sub> + <i>&uuml;</i>) equals the two belt forces</span>.</p>
+    <p class="say">Newton&rsquo;s second law from the ground: <span class="def">$m\,(a_{\text{car}} + \ddot u)$ equals the two belt forces</span>.</p>
   </div>
   <div class="stage">
     <div class="work" style="font-size:calc(var(--stage-text) * .85);margin-bottom:.2em">
@@ -855,7 +846,7 @@ body.inclass .deck-slide.fitting{display:flex; visibility:hidden}
 
 <section class="deck-slide full" data-notes="<p>Now move the car&#x27;s term to the right-hand side. On the left is m u double dot plus c u dot plus k u. That&#x27;s the damped spring, the mass on a spring with a damper that you&#x27;ve solved in differential equations. The only new thing is the right-hand side, minus m times the car&#x27;s acceleration.</p><p>Forward is positive, so while the car slows its acceleration is negative, and minus m a car is a forward push. Riding along in the car, that&#x27;s the push you feel throwing you forward when a car brakes hard. So in the car&#x27;s frame, the crash is a force driving the spring.</p>">
   <div class="head">
-    <p class="say">Moved across, the car&rsquo;s term makes this <span class="def">the damped spring you have solved, driven by &minus;<i>m</i>&nbsp;<i>a</i><sub>car</sub></span>.</p>
+    <p class="say">Moved across, the car&rsquo;s term makes this <span class="def">the damped spring you have solved, driven by $-m\,a_{\text{car}}$</span>.</p>
   </div>
   <div class="stage">
     <div class="work" style="font-size:calc(var(--stage-text) * .9)">
@@ -878,8 +869,8 @@ body.inclass .deck-slide.fitting{display:flex; visibility:hidden}
     <p class="say">Left alone, this belt overshoots and swings back <span class="def">once every 105&nbsp;ms, keeping 14% of its size after each full swing</span>.</p>
   </div>
   <div class="stage">
-    <div class="work" style="font-size:calc(var(--stage-text) * .72);margin-bottom:.2em">
-      $$\omega_n = \sqrt{k/m} = 62.8\ \text{rad/s},\qquad \zeta = \frac{c}{2\sqrt{k\,m}} = 0.30,\qquad \omega_d = \omega_n\sqrt{1-\zeta^2} = 60.0\ \text{rad/s} \;\Rightarrow\; \frac{2\pi}{\omega_d} = 105\ \text{ms}$$
+    <div class="work" style="font-size:calc(var(--stage-text) * .66);margin-bottom:.1em">
+      $$\begin{aligned} \omega_n &= \sqrt{k/m} = 62.8\;\,\text{rad/s}, & \zeta &= c/\big(2\sqrt{k\,m}\big) = 0.30,\\ \omega_d &= \omega_n\sqrt{1-\zeta^2} = 60.0\;\,\text{rad/s}, & 2\pi/\omega_d &= 105\;\,\text{ms} \end{aligned}$$
     </div>
     <figure class="figure wide" data-fig="lec25-free"><div class="fig-body"></div></figure>
   </div>
@@ -896,7 +887,7 @@ body.inclass .deck-slide.fitting{display:flex; visibility:hidden}
 
 <section class="deck-slide full" data-notes="<p>So let&#x27;s write it the same way as the ball. The state is the travel u and its rate w, two numbers. The rate of u is w, the definition again. And the rate of w comes from the equation, the belt&#x27;s spring and damper plus the push from the car.</p><p>Now the ball&#x27;s rate never used the time, but this one does. It has to look up the car&#x27;s acceleration in the recording at time t. The recording only has a value every 80 microseconds. If we take one step per sample, every time we ask for is a recorded one. Now to check that the answer doesn&#x27;t change with the step, we&#x27;ll want to halve it, and then every second time falls between two samples. So we read the value off a straight line between them.</p>">
   <div class="head">
-    <p class="say">The occupant&rsquo;s state is the travel <i>u</i> and how fast it changes, <i>w</i>, and <span class="def">the rate function reads the car&rsquo;s acceleration at time <i>t</i></span>.</p>
+    <p class="say">The occupant&rsquo;s state is the travel $u$ and how fast it changes, $w$, and <span class="def">the rate function reads the car&rsquo;s acceleration at time $t$</span>.</p>
   </div>
   <div class="stage">
     <div class="work" style="font-size:calc(var(--stage-text) * .95)">
@@ -938,18 +929,18 @@ body.inclass .deck-slide.fitting{display:flex; visibility:hidden}
   </div>
 </section>
 
-<section class="deck-slide full" data-notes="<p>All right, the second problem. This car was recorded by cameras over Interstate 80 in Emeryville, California, at about 4 in the afternoon, part of a public data set called NGSIM. The cameras see about 500 meters of road, and this car is in view for 70 seconds, in stop-and-go traffic. It starts at about 11 meters a second, slows almost to a stop, 0.45 meters a second at 31 seconds, and gets going again.</p><p>Now put 20 cars behind it. When the car ahead slows, each driver brakes a moment later and a little farther back. So the slowdown moves back along the line, even though every car keeps moving forward. We want to know how fast the slowdown moves back, and then we&#x27;ll check that against the road.</p>">
+<section class="deck-slide full" data-notes="<p>All right, the second problem. This car was recorded by cameras over Interstate 80 in Emeryville, California, at about 4 in the afternoon, part of a public data set called NGSIM. The cameras see about 500 meters of road, and this car is in view for 70 seconds, in stop-and-go traffic. It starts at about 11 meters a second, slows almost to a stop, 0.45 meters a second at 31 seconds, and gets going again.</p><p>Now put 20 cars behind it. Here&#x27;s 350 meters of the road from above, sped up, with the cars and the gaps between them drawn to scale. The recorded car is in front, and the cars turn red when they&#x27;re going slower than 2 meters a second. Watch the red. When the recorded car slows, the car behind it brakes a moment later and a little farther back, then the next, and so on. So the red patch moves backward along the line, even though every car keeps moving forward. We want to know how fast that slowdown moves back, and then we&#x27;ll check that against the road.</p>">
   <div class="head">
     <p class="say">The second problem puts 20 cars behind a car recorded on I-80 and finds <span class="def">how fast its slowdown travels back along the line</span>.</p>
   </div>
   <div class="stage">
-    <figure class="figure wide" data-fig="lec25-leader"><div class="fig-body"></div></figure>
+    <figure class="figure wide" data-fig="lec25-road"><div class="fig-body"></div></figure>
   </div>
 </section>
 
 <section class="deck-slide full" data-notes="<p>To step the line of cars, each car needs a rule for how its driver accelerates. Let&#x27;s build one from what you do when you drive. What do you look at? Your own speed, v. The gap to the car in front, which I&#x27;ll call g, measured bumper to bumper. And whether that gap is shrinking, which is how much faster you&#x27;re going than the car ahead, delta v. When delta v is positive you&#x27;re closing in.</p><p>The rule we&#x27;ll use is called the intelligent driver model, and it&#x27;s built from exactly these three things.</p>">
   <div class="head">
-    <p class="say">In the model, a driver&rsquo;s acceleration depends on three things: <span class="def">their speed <i>v</i>, the gap <i>g</i>, and how fast they are closing, &Delta;<i>v</i></span>.</p>
+    <p class="say">In the model, a driver&rsquo;s acceleration depends on three things: <span class="def">their speed $v$, the gap $g$, and how fast they are closing, $\Delta v$</span>.</p>
   </div>
   <div class="stage">
     <svg class="idm" viewBox="0 0 460 150" role="img" aria-label="Your car behind the car ahead on a road. Your speed v points forward. The car ahead has its own speed. The gap g runs from your front bumper to its rear bumper. Delta v, your speed minus its speed, is how fast the gap is closing.">
@@ -968,7 +959,7 @@ body.inclass .deck-slide.fitting{display:flex; visibility:hidden}
 
 <section class="deck-slide full" data-notes="<p>First, the open road, with nobody in front. You speed up toward the speed you&#x27;d like to drive, your desired speed, v d. Pulling away from a stop you push at most a max, the hardest you&#x27;re willing to accelerate. And as you get near v d you ease off, so you level out there.</p><p>The model writes that as a max times one minus v over v d to the fourth power. The fourth power keeps that term small at low speed. At 8 meters a second you still get 1.26 of the 1.27, and at 20 about 1.03. Then it drops to zero right at the desired speed, 30.2 meters a second. These numbers come from fitting the model to how drivers actually followed each other on this same stretch of I-80. This is the most common of three driver types in that fit.</p>">
   <div class="head">
-    <p class="say">On an open road the model <span class="def">speeds up at up to <i>a</i><sub>max</sub> and levels off at the desired speed <i>v</i><sub>d</sub></span>.</p>
+    <p class="say">On an open road the model <span class="def">speeds up at up to $a_{\max}$ and levels off at the desired speed $v_d$</span>.</p>
   </div>
   <div class="stage">
     <div class="work" style="font-size:calc(var(--stage-text) * .8);margin-bottom:.2em">
@@ -980,7 +971,7 @@ body.inclass .deck-slide.fitting{display:flex; visibility:hidden}
 
 <section class="deck-slide full" data-notes="<p>Now there&#x27;s a car in front. You keep a gap, and the gap you want has two parts. When you&#x27;re stopped in traffic you still leave a little room, the standstill gap, g zero, here 1.95 meters. And when you&#x27;re moving you leave a fixed amount of time, the time headway T, like the two-second rule you may have learned. Here it&#x27;s 1.39 seconds. Your speed times T is the distance you cover in that time.</p><p>So the gap you want is g zero plus v times T. At 8 meters a second that&#x27;s 13.1 meters, and at 30 meters a second, highway speed, it&#x27;s 43.7.</p>">
   <div class="head">
-    <p class="say">Behind another car at the same speed, the model wants a gap of <span class="def"><i>g</i><sub>0</sub> when stopped plus <i>T</i> seconds of travel</span>.</p>
+    <p class="say">Behind another car at the same speed, the model wants a gap of <span class="def">$g_0$ when stopped plus $T$ seconds of travel</span>.</p>
   </div>
   <div class="stage">
     <div class="work" style="font-size:calc(var(--stage-text) * .8);margin-bottom:.2em">
@@ -990,13 +981,13 @@ body.inclass .deck-slide.fitting{display:flex; visibility:hidden}
   </div>
 </section>
 
-<section class="deck-slide full" data-notes="<p>And if you&#x27;re closing on the car ahead, you want more room than that, because you&#x27;ll need distance to slow down. The model adds v times delta v over 2 times the square root of a max times b. That isn&#x27;t a braking distance worked out from kinematics. It&#x27;s a term the model&#x27;s authors chose so that the extra room grows with your speed and with how fast you&#x27;re closing, scaled by the two comfort limits, and the fit to real drivers sets the numbers. Here b is 1.7 meters per second squared, the braking you&#x27;d rather not go past.</p><p>At 8 meters a second, closing at 3, the wanted gap goes from 13.1 meters to 21.2. If the car ahead is pulling away, delta v is negative and the wanted gap shrinks. The max with zero means it never drops below the standstill gap, which you can see on the left of the graph once the car ahead pulls away faster than about 4 meters a second.</p>">
+<section class="deck-slide full" data-notes="<p>And if you&#x27;re closing on the car ahead, you want more room than that, because you&#x27;ll need distance to slow down. The model adds v times delta v over 2 times the square root of a max times b. That isn&#x27;t a braking distance worked out from kinematics. It&#x27;s a term the model&#x27;s authors chose so that the extra room grows with your speed and with how fast you&#x27;re closing, scaled by the two comfort limits. The new one here is b, the comfortable braking rate. That&#x27;s how hard you&#x27;re happy to brake in ordinary traffic, here 1.7 meters per second squared, about a sixth of g, a firm stop at a light. It isn&#x27;t a hard limit. If the gap gets short, the model brakes as hard as it has to. A driver with a bigger b is comfortable braking harder, so they want less extra room. This value comes from published fits of the model rather than from these I-80 drivers, because the congested I-80 data couldn&#x27;t pin it down.</p><p>At 8 meters a second, closing at 3, the wanted gap goes from 13.1 meters to 21.2. If the car ahead is pulling away, delta v is negative and the wanted gap shrinks. The max with zero means it never drops below the standstill gap, which you can see on the left of the graph once the car ahead pulls away faster than about 4 meters a second.</p>">
   <div class="head">
-    <p class="say">Closing on the car ahead, the model wants <span class="def">extra room, <i>v</i>&nbsp;&Delta;<i>v</i>&thinsp;/&thinsp;(2&radic;(<i>a</i><sub>max</sub><i>b</i>)), that grows with speed and closing rate</span>.</p>
+    <p class="say">Closing on the car ahead, the model wants <span class="def">extra room $\frac{v\,\Delta v}{2\sqrt{a_{\max}\,b}}$</span>.</p>
   </div>
   <div class="stage">
     <div class="work" style="font-size:calc(var(--stage-text) * .76);margin-bottom:.2em">
-      $$g^* = g_0 + \max\!\left(0,\; v\,T + \frac{v\,\Delta v}{2\sqrt{a_{\max}\,b}}\right),\qquad b = 1.7\ \text{m/s}^2$$
+      $$g^* = g_0 + \max\!\left(0,\; v\,T + \frac{v\,\Delta v}{2\sqrt{a_{\max}\,b}}\right),\qquad b = 1.7\ \text{m/s}^2\ \text{(comfortable braking rate)}$$
     </div>
     <figure class="figure wide" data-fig="lec25-wantdv"><div class="fig-body"></div></figure>
   </div>
@@ -1014,7 +1005,7 @@ body.inclass .deck-slide.fitting{display:flex; visibility:hidden}
   </div>
 </section>
 
-<section class="deck-slide full" data-notes="<p>So what&#x27;s the state? Each car needs its own position and its own speed, two numbers, like the occupant. Twenty cars, that&#x27;s 40 numbers. The car in front isn&#x27;t in the state, because it&#x27;s a recording. We look it up at time t, the same way the occupant looked up the car&#x27;s acceleration.</p><p>And here&#x27;s the important part. Each car&#x27;s rate reads the car ahead, its gap and how fast that gap is closing. Car 1 reads the recorded car, car 2 reads car 1, and so on back. So every step has to move all 40 numbers together, from the same moment, just like the ball&#x27;s six.</p>">
+<section class="deck-slide full" data-notes="<p>So what&#x27;s the state? Each car needs its own position and its own speed, two numbers, like the occupant. Twenty cars, that&#x27;s 40 numbers. The car in front isn&#x27;t in the state, because it&#x27;s a recording. We look it up at time t, the same way the occupant looked up the car&#x27;s acceleration.</p><p>And here&#x27;s the important part. Each car&#x27;s rate reads the car ahead, its gap and how fast that gap is closing. Car 1 reads the recorded car, car 2 reads car 1, and so on back. So every step has to move all 40 numbers together, from the same moment, just like the ball&#x27;s six.</p><p>One more thing. The driver values, the desired speed, the time headway, the standstill gap, a max and b, belong to each car. They aren&#x27;t part of the state, because they don&#x27;t change during the run, but they don&#x27;t have to be the same for every car. Real traffic mixes cautious drivers and aggressive ones, and the model can give each car its own. Here all 20 drivers use the same values, the most common of the three driver types fitted to I-80.</p>">
   <div class="head">
     <p class="say">The line&rsquo;s state is <span class="def">40 numbers, a position and a speed for each car</span>, and each car&rsquo;s acceleration depends on the car ahead.</p>
   </div>
@@ -1069,15 +1060,18 @@ body.inclass .deck-slide.fitting{display:flex; visibility:hidden}
     <p class="say"><code>solve_ivp</code> and <code>ode45</code> take <span class="def">the same rate function and choose their own step sizes</span>.</p>
   </div>
   <div class="stage">
-    <div class="panels" style="font-size:calc(var(--stage-code) * .82)">
+    <div class="panels" style="font-size:calc(var(--stage-code) * .8)">
+      <div class="code lang">Python, with scipy</div><div class="note"></div>
       <div class="code">from scipy.integrate import solve_ivp</div><div class="note">the library solver</div>
       <div class="code">sol = solve_ivp(occupant, (t_rec[0], t_rec[-1]), [0.0, 0.0],</div><div class="note">the rate, start and end times, starting state</div>
       <div class="code">                max_step=t_rec[1] - t_rec[0])</div><div class="note">no step longer than the record&rsquo;s 80&nbsp;&micro;s</div>
       <div class="code">travel = sol.y[0].max()</div><div class="note">row 0 is <i>u</i>, so the largest travel</div>
       <div class="code">&nbsp;</div><div class="note"></div>
-      <div class="code">f = @(t, s) occupant(t, s, t_rec, a_rec);</div><div class="note">MATLAB, with <code>occupant</code> written in MATLAB</div>
+      <div class="code lang">MATLAB</div><div class="note"></div>
+      <div class="code">f = @(t, s) occupant(t, s, t_rec, a_rec);</div><div class="note">the same rate, written as a MATLAB function</div>
       <div class="code">opts = odeset('MaxStep', 8e-5);</div><div class="note">the same limit, 80&nbsp;&micro;s</div>
       <div class="code">[tt, S] = ode45(f, [t_rec(1) t_rec(end)], [0; 0], opts);</div><div class="note">the rate, start and end times, starting state</div>
+      <div class="code">travel = max(S(:, 1));</div><div class="note">column 1 is <i>u</i>, so the largest travel</div>
     </div>
   </div>
 </section>
@@ -1091,18 +1085,22 @@ body.inclass .deck-slide.fitting{display:flex; visibility:hidden}
   </div>
 </section>
 
-<section class="deck-slide full" data-notes="<p>All right, one more system, to show how far this goes. If you&#x27;re doing the Slope Stability Lab, the slope you shake is a pile of round grains cemented together, 1,906 of them. The slope is simulated flat, in two dimensions, so each grain needs six numbers. Where it is, that&#x27;s two numbers. How fast it&#x27;s moving, two more. Theta, how far it has turned, and omega, how fast it&#x27;s turning, because grains roll and spin, and that changes how they push on each other.</p><p>Six numbers times 1,906 grains is 11,436 numbers in the state. The grains of the floor under the slope aren&#x27;t in it, because they don&#x27;t move on their own. The earthquake moves them.</p>">
+<section class="deck-slide full" data-notes="<p>All right, one more system, to show how far this goes. If you&#x27;re doing the Slope Stability Lab, the slope you shake is a pile of round grains cemented together, 1,906 of them. The slope is simulated flat, in two dimensions, so each grain needs six numbers. Where it is, that&#x27;s two numbers. How fast it&#x27;s moving, two more. Theta, how far it has turned, and omega, how fast it&#x27;s turning, because grains roll and spin, and that changes how they push on each other.</p><p>Six numbers times 1,906 grains is 11,436 numbers. But that&#x27;s not all the step needs. Neighboring grains are cemented together by bonds, 3,847 of them in this slope, and each bond carries two numbers of its own. One is the shear force in the bond and the other is how far it has twisted. The program doesn&#x27;t work those out from the positions. It builds them up a little every step, so they have to be carried from one step to the next, which makes them part of the state, 7,694 more numbers. And grains that touch without a bond carry a friction force the same way. So the state is more than 19,000 numbers, and it changes size as grains touch, part and bonds break.</p><p> The grains of the floor under the slope aren&#x27;t in it, because they don&#x27;t move on their own. The earthquake moves them.</p>">
   <div class="head">
-    <p class="say">The slope lab&rsquo;s state is <span class="def">11,436 numbers</span>: 1,906 grains, six numbers each, a position, a velocity, a rotation and a rotation rate.</p>
+    <p class="say">The slope lab&rsquo;s state is <span class="def">more than 19,000 numbers</span>: six per grain, two per bond, and a friction force at each contact.</p>
   </div>
   <div class="stage">
-    <figure class="figure wide" data-fig="lec25-grain"><div class="fig-body"></div></figure>
+    <div class="demrow">
+      <div class="demcol"><figure class="figure" data-fig="lec25-grain"><div class="fig-body"></div></figure></div>
+      <video src="data/img/dem-run-15.mp4" poster="data/img/dem-run-15.png" autoplay loop muted playsinline width="1280" height="292"
+             aria-label="The lab's slope of cemented grains shaken by an earthquake, slumping a little on one side and still standing."></video>
+    </div>
   </div>
 </section>
 
 <section class="deck-slide full" data-notes="<p>Here&#x27;s one of those slopes in an earthquake, blue where the cement between grains holds and red where it breaks. The rate function behind this has to find which grains are touching, then work out the push between each pair that touch, the friction, and the cement bonds, which stretch and can break. It runs on the graphics card, the chip that normally draws images, which can work on all the grains at once, and there it&#x27;s about 1,200 lines of code.</p><p>And the step is the same idea as ours, every number moved forward by the step times its rate. The one difference is the speeds. They move half a step using the rates at the start, then the positions move, then the rates are worked out again and the speeds take the other half. That&#x27;s a close relative of Euler&#x27;s method, and it&#x27;s the same loop. The contacts are very stiff, so the steps have to be very short, a tenth of a millisecond, 240,000 of them for 24 seconds of shaking.</p><p>If you want to run it on your own slope, that&#x27;s the Slope Stability Lab, on the extra labor page. Hopefully this gives you an idea of how the same loop runs very different systems. Thanks a lot for watching, and we&#x27;ll see you in the next video.</p>">
   <div class="head">
-    <p class="say">The lab steps its 11,436 numbers with a close relative of Euler&rsquo;s method, and <span class="def">its rate function is about 1,200 lines of contact physics</span>.</p>
+    <p class="say">The lab steps its more than 19,000 numbers with a close relative of Euler&rsquo;s method, and <span class="def">its rate function is about 1,200 lines of contact physics</span>.</p>
     <p class="sub">Run it on your own slope in the <a href="extra-labor-slope.html">Slope Stability Lab</a>.</p>
   </div>
   <div class="stage">
@@ -1120,6 +1118,6 @@ body.inclass .deck-slide.fitting{display:flex; visibility:hidden}
 <div class="deck-notes"></div>
 
 
-<script type="module" src="js/bundle/lecture-25.js?v=20261113083220"></script>
+<script type="module" src="js/bundle/lecture-25.js?v=20261127134427"></script>
 </body>
 </html>

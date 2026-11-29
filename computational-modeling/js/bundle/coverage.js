@@ -967,144 +967,167 @@ function realNoiseRaw(n, sd = 1) {
   return scaleTo(out, sd);
 }
 
-/* Coverage is a property of a population, so this runs the whole pipeline on 140
-   real shots, builds an interval for each, and counts how often the answer falls
-   inside. The diagonal is what the stated level promises. */
+/* Coverage on real shots. Each of the 391 training arcs in data/coverage-shots.json
+   (made by lectures/coverage_real_shots.py) is cut to a short record, the 7 frames
+   after the hand lets go. The demo fits them as assignment 8 does (lines across the
+   floor, a parabola in height with g held at 9.81), reruns the fit with the tracker's
+   noise added, and takes the middle 90% of the reruns as the interval. The page teaches
+   the noise as added to the fit at the frame times; the code adds it to the recorded
+   frames, which gives the same refits for these least-squares fits. Each interval
+   is then checked against where that ball really came down through rim height, read
+   off its frames. "Gravity and drag" starts from the same fit at the middle of the
+   fitted frames, where the fitted velocity belongs (as lectures 27 to 29 do), and
+   steps gravity plus drag (k = 0.016 per meter) by RK4 at 20 ms. The Python steps at
+   5 ms; the two land within a millimeter.
+   The page's counts come from the Python with 1000 reruns a shot. The demo uses 200,
+   so its counts can differ from the page's by a few shots.
+   fitShort, crossParabola, crossDrag and splitCrossing are shared with lecture 28's
+   figures, which load in the same bundle. */
 
-const RIM = 3.048, NRES = 60;
+const RIM = 3.048, G = 9.81, KDRAG = 0.016, HSTEP = 0.02, NRES = 200;
 
-function polyfit(xs, ys, deg) {
-  const n = deg + 1;
-  const A = Array.from({length: n}, (_, i) => {
-    const row = new Float64Array(n + 1);
-    for (let j = 0; j < n; j++) { let q = 0; for (let k = 0; k < xs.length; k++) q += Math.pow(xs[k], i + j); row[j] = q; }
-    let q = 0; for (let k = 0; k < xs.length; k++) q += ys[k] * Math.pow(xs[k], i);
-    row[n] = q; return row;
-  });
-  for (let k = 0; k < n; k++) {
-    let p = k;
-    for (let i = k + 1; i < n; i++) if (Math.abs(A[i][k]) > Math.abs(A[p][k])) p = i;
-    [A[k], A[p]] = [A[p], A[k]];
-    if (Math.abs(A[k][k]) < 1e-300) return null;
-    for (let i = 0; i < n; i++) {
-      if (i === k) continue;
-      const f = A[i][k] / A[k][k];
-      for (let c = k; c <= n; c++) A[i][c] -= f * A[k][c];
+/* lines in x and y, and z + g t^2 / 2 as a line, over the times t (t[0] = 0) */
+function fitShort(t, x, y, z) {
+  const n = t.length;
+  let st = 0, stt = 0;
+  for (const v of t) { st += v; stt += v * v; }
+  const det = n * stt - st * st;
+  const line = v => {
+    let sv = 0, stv = 0;
+    for (let i = 0; i < n; i++) { sv += v[i]; stv += t[i] * v[i]; }
+    return [(stt * sv - st * stv) / det, (n * stv - st * sv) / det];
+  };
+  return {x: line(x), y: line(y), z: line(z.map((v, i) => v + 0.5 * G * t[i] * t[i]))};
+}
+
+/* where the parabola comes down through rim height, and when */
+function crossParabola(f) {
+  const [c0, c1] = f.z;
+  const tc = (c1 + Math.sqrt(c1 * c1 + 2 * G * (c0 - RIM))) / G;
+  return [f.x[0] + f.x[1] * tc, f.y[0] + f.y[1] * tc, tc];
+}
+
+/* the same fit, stepped with drag from its state at time T; path collects the
+   states when an array is passed */
+function crossDrag(f, T, path) {
+  let s = [f.x[0] + f.x[1] * T, f.y[0] + f.y[1] * T, f.z[0] + f.z[1] * T - 0.5 * G * T * T,
+           f.x[1], f.y[1], f.z[1] - G * T];
+  const rate = q => {
+    const sp = Math.hypot(q[3], q[4], q[5]);
+    return [q[3], q[4], q[5], -KDRAG * sp * q[3], -KDRAG * sp * q[4], -G - KDRAG * sp * q[5]];
+  };
+  const add = (a, b, h) => a.map((v, i) => v + h * b[i]);
+  if (path) path.push([T, ...s]);
+  for (let k = 0; k < 200; k++) {
+    const k1 = rate(s), k2 = rate(add(s, k1, HSTEP / 2)), k3 = rate(add(s, k2, HSTEP / 2)),
+          k4 = rate(add(s, k3, HSTEP));
+    const n = s.map((v, i) => v + HSTEP / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]));
+    if (path) path.push([T + (k + 1) * HSTEP, ...n]);
+    if (n[5] < 0 && n[2] < RIM) {
+      const w = (s[2] - RIM) / (s[2] - n[2]);
+      return [s[0] + w * (n[0] - s[0]), s[1] + w * (n[1] - s[1]), T + (k + w) * HSTEP];
     }
+    s = n;
   }
-  return Array.from({length: n}, (_, i) => A[i][n] / A[i][i]);
+  return [NaN, NaN, NaN];
 }
 
-function missOf(T, Z, X, Y, hx, hy) {
-  const cz = polyfit(T, Z, 2), cx = polyfit(T, X, 1), cy = polyfit(T, Y, 1);
-  if (!cz || !cx || !cy) return NaN;
-  const [c, b, a] = cz;
-  if (a >= 0) return NaN;
-  const disc = b * b - 4 * a * (c - RIM);
-  if (disc < 0) return NaN;
-  const tc = Math.max((-b + Math.sqrt(disc)) / (2 * a), (-b - Math.sqrt(disc)) / (2 * a));
-  return Math.hypot(cx[0] + cx[1] * tc - hx, cy[0] + cy[1] * tc - hy);
+/* a crossing point as [long, right]: meters past the hoop center along the line
+   from the first fitted frame to the hoop, and meters to the shooter's right */
+function splitCrossing(p, a) {
+  let ux = a.hoop_x - a.x[0], uy = a.hoop_y - a.y[0];
+  const n = Math.hypot(ux, uy); ux /= n; uy /= n;
+  const dx = p[0] - a.hoop_x, dy = p[1] - a.hoop_y;
+  return [dx * ux + dy * uy, uy * dx - ux * dy];
 }
 
-const LEVELS = [0.5, 0.68, 0.8, 0.9, 0.95, 0.99];
+/* the 90% interval on one shot: NRES reruns with the noise times mult, the
+   lowest and highest 5% left out. Returns [low, high] for long and for right,
+   and the reruns themselves. */
+function shotInterval(a, model, mult, noise, g) {
+  const SZ = noise.vertical * mult, SH = noise.horizontal * mult,
+        T = a.t.reduce((p, q) => p + q, 0) / a.t.length;   // the middle of the fitted frames
+  const L = [], R = [], runs = [];
+  for (let b = 0; b < NRES; b++) {
+    const f = fitShort(a.t, a.x.map(v => v + SH * g()), a.y.map(v => v + SH * g()),
+                       a.z.map(v => v + SZ * g()));
+    const p = model === 'drag' ? crossDrag(f, T) : crossParabola(f);
+    if (!isFinite(p[0])) continue;
+    const q = splitCrossing(p, a);
+    L.push(q[0]); R.push(q[1]); runs.push(q);
+  }
+  L.sort((p, q) => p - q); R.sort((p, q) => p - q);
+  const m = L.length, lo = Math.round(m / 20), hi = m - 1 - lo;
+  return {long: [L[lo], L[hi]], right: [R[lo], R[hi]], runs};
+}
 
 mountDemo({
   coverage: {
     async data() {
-      const d = await (await fetch('data/arcs-coverage.json')).json();
-      return {set: d.arcs, noise: d.tracking_noise_m};
+      const d = await (await fetch('data/coverage-shots.json')).json();
+      return {set: d.arcs, noise: d.tracking_noise_m, cache: {}};
     },
-    setting: '140 real three-point attempts. For each one the same pipeline runs &mdash; fit the ' +
-             'first few frames, extrapolate to the hoop plane, resample within the tracker&rsquo;s ' +
-             'measured noise, take an interval &mdash; and then we count how often that interval ' +
-             'actually contains the answer.',
-    source: {kind: 'measured', text: 'SportVU optical tracking, 2015&ndash;16 NBA season. The answer each interval is checked against is the same shot fitted over its whole free-flight window, so this is a fit-to-fit comparison, which is the strictest one available without a ground-truth trajectory.'},
-    caption: 'Each point is one stated confidence level. On the dashed diagonal the intervals mean ' +
-             'what they say. Below it they are over-confident, and the vertical gap is how much.',
+    setting: '391 real three-point shots, each cut to the 7 frames after the hand lets go. ' +
+             'For each one the fit is taken as the true flight, the tracker&rsquo;s noise is added ' +
+             'to it at the frame times and the points are refit, 200 times. ' +
+             'The middle 90% of the reruns is the interval, and the interval is checked ' +
+             'against where that ball really came down through rim height.',
+    source: {kind: 'measured', text: 'SportVU optical tracking, 2015&ndash;16 NBA season, 25&nbsp;Hz, the course training set. The 391 shots are the ones that come down through rim height before touching the rim or the backboard, so the crossing can be read off the frames.'},
+    caption: 'One thin bar a shot: its 90% interval, drawn from where the ball really came ' +
+             'down (the zero line). A green bar crosses the zero line, so it contains the real ' +
+             'crossing. A red bar misses it, and a red bar above the line is an interval that ' +
+             'sits past where the ball came down (long, or across, to its right).',
     controls: [
-      {key: 'm', label: 'frames fitted', min: 6, max: 20, step: 1, value: 10, dp: 0},
-      {key: 'mult', label: 'noise assumed', min: 1, max: 6, step: 0.5, value: 1, dp: 1,
-       fmt: v => v === 1 ? '×1 — as measured' : '×' + v.toFixed(1) + ' the measured noise'}
+      {key: 'mult', label: 'noise assumed', min: 1, max: 3, step: 0.5, value: 1, dp: 1,
+       fmt: v => v === 1 ? '×1, the header' : '×' + v.toFixed(1) + ' the header'}
     ],
-    panels: [{label: 'coverage actually achieved', unit: '%', height: 250, xAxis: true,
-              xLabel: 'confidence level claimed', xUnit: '%', xScale: 1, yClamp: [0, 100]}],
+    segments: [
+      {key: 'model', label: 'model', value: 'parabola', options: [
+        {value: 'parabola', label: 'gravity only'}, {value: 'drag', label: 'gravity and drag'}]},
+      {key: 'dir', label: 'direction', value: 'long', options: [
+        {value: 'long', label: 'long or short'}, {value: 'right', label: 'left or right'}]}
+    ],
+    panels: [{label: 'interval, from the real crossing', unit: 'cm', height: 260, xAxis: true,
+              xLabel: 'shots, in order of where the interval sits', xUnit: '', xScale: 1}],
     readouts: [
-      {key: 'n',    label: 'shots'},
-      {key: 'c90',  label: 'a claimed 90% interval covers'},
-      {key: 'low',  label: 'answer below the interval'},
-      {key: 'high', label: 'answer above it'},
-      {key: 'med',  label: 'median lower bound / median answer'},
-      {key: 'note', label: ''}
+      {key: 'n',   label: 'shots checked'},
+      {key: 'in',  label: 'real crossing inside its 90% interval'},
+      {key: 'neg', label: 'came down short of it (across: to its left)'},
+      {key: 'pos', label: 'came down past it (across: to its right)'},
+      {key: 'wid', label: 'median interval width'}
     ],
+    /* every shot's interval for one model and noise, from where the ball came
+       down, both directions, made once and kept */
+    intervals(model, mult) {
+      const key = model + mult;
+      if (this.cache[key]) return this.cache[key];
+      const g = gaussFrom(mulberry(310));
+      return (this.cache[key] = this.set.map(a => {
+        const r = shotInterval(a, model, mult, this.noise, g);
+        const seen = splitCrossing([a.seen_x, a.seen_y], a);
+        return {long: [r.long[0] - seen[0], r.long[1] - seen[0]],
+                right: [r.right[0] - seen[1], r.right[1] - seen[1]]};
+      }));
+    },
     compute(s) {
-      const m = Math.round(s.m), mult = s.mult;
-      const SV = this.noise.vertical * mult, SH = this.noise.horizontal * mult;
-      const g = gaussFrom(mulberry(4242));
-
-      /* one interval per shot, reused at every level */
-      const draws = [], keys = [];
-      for (const a of this.set) {
-        if (m > a.t.length) continue;
-        const T = a.t.slice(0, m), Z = a.z.slice(0, m), X = a.x.slice(0, m), Y = a.y.slice(0, m);
-        const vs = [];
-        for (let b = 0; b < NRES; b++) {
-          const v = missOf(T, Z.map(q => q + SV * g()), X.map(q => q + SH * g()),
-                           Y.map(q => q + SH * g()), a.hoop_x, a.hoop_y);
-          if (isFinite(v)) vs.push(v);
-        }
-        if (vs.length < 20) continue;
-        vs.sort((p, q) => p - q);
-        draws.push(vs); keys.push(a.key);
-      }
-      const N = draws.length;
-      const qf = (vs, p) => vs[Math.max(0, Math.min(vs.length - 1,
-                            Math.round(p * (vs.length - 1))))];
-
-      const xs = new Float64Array(LEVELS.length), ys = new Float64Array(LEVELS.length);
-      let lowAt90 = 0, highAt90 = 0, cov90 = 0, loSum = [];
-      LEVELS.forEach((lvl, i) => {
-        let hit = 0;
-        for (let j = 0; j < N; j++) {
-          const lo = qf(draws[j], (1 - lvl) / 2), hi = qf(draws[j], 1 - (1 - lvl) / 2);
-          if (keys[j] >= lo && keys[j] <= hi) hit++;
-          if (Math.abs(lvl - 0.9) < 1e-9) {
-            if (keys[j] < lo) lowAt90++; else if (keys[j] > hi) highAt90++;
-            loSum.push(lo);
-          }
-        }
-        xs[i] = lvl * 100; ys[i] = N ? 100 * hit / N : 0;
-        if (Math.abs(lvl - 0.9) < 1e-9) cov90 = ys[i];
+      const rows = this.intervals(s.model, s.mult).map(r => r[s.dir])
+        .sort((p, q) => (p[0] + p[1]) - (q[0] + q[1]));
+      const N = rows.length, Y = 150;
+      let inside = 0, neg = 0, pos = 0;
+      const clip = v => Math.max(-Y, Math.min(Y, v));
+      const polys = rows.map(([lo, hi], i) => {
+        const ok = lo <= 0 && hi >= 0;
+        if (ok) inside++; else if (lo > 0) neg++; else pos++;
+        return {cls: ok ? 'poly' : 'poly-over', pts: [
+          {x: i, y: clip(100 * lo)}, {x: i + 0.8, y: clip(100 * lo)},
+          {x: i + 0.8, y: clip(100 * hi)}, {x: i, y: clip(100 * hi)}]};
       });
-      loSum.sort((p, q) => p - q);
-      const keysSorted = [...keys].sort((p, q) => p - q);
-      const medLo = loSum.length ? loSum[loSum.length >> 1] : NaN;
-      const medKey = keysSorted.length ? keysSorted[keysSorted.length >> 1] : NaN;
-
-      const diagX = linspace(50, 99, 2);
-
+      const w = rows.map(r => r[1] - r[0]).sort((p, q) => p - q);
+      const pct = k => k + ' of ' + N + ' (' + (100 * k / N).toFixed(0) + '%)';
       return {
-        panels: [{x: xs, y: ys, range: [48, 100],
-          opts: {label: 'coverage actually achieved',
-            curves: [{x: diagX, y: Float64Array.from(diagX), cls: 'ghost'}],
-            rings: LEVELS.map((lvl, i) => ({x: xs[i], y: ys[i],
-              text: ys[i].toFixed(0) + '%'}))}}],
-        readouts: {
-          n: N + ' of ' + this.set.length,
-          c90: cov90.toFixed(1) + '% of them',
-          low: lowAt90 + ' of ' + N + ' (' + (100 * lowAt90 / N).toFixed(0) + '%)',
-          high: highAt90 + ' of ' + N + ' (' + (100 * highAt90 / N).toFixed(0) + '%)',
-          med: (100 * medLo).toFixed(0) + ' cm / ' + (100 * medKey).toFixed(0) + ' cm',
-          /* Every failure is on the same side, and that is the whole finding: the
-             interval is displaced, not merely narrow, so widening it cannot help. */
-          note: N === 0 ? 'No usable intervals at this setting.'
-            : highAt90 === 0 && lowAt90 > 0
-              ? 'Every one of the ' + lowAt90 + ' failures is the same failure: the answer lies ' +
-                'below the interval, never above it. The interval is in the wrong place rather ' +
-                'than too narrow, so widening it does not help — raise the assumed noise and ' +
-                'coverage gets worse, because a distance from the center cannot go below zero ' +
-                'and extra noise can only push the whole distribution further out.'
-              : ''
-        }
+        panels: [{x: [0, N], y: [0, 0], range: [0, N], opts: {yRange: [-Y, Y], polys}}],
+        readouts: {n: String(N), in: pct(inside), neg: pct(neg), pos: pct(pos),
+                   wid: (100 * w[N >> 1]).toFixed(0) + ' cm'}
       };
     }
   }

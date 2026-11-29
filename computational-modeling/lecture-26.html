@@ -6,8 +6,8 @@
 <title>Lecture 26 — Halving the step, in evaluations</title>
 
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
-<link rel="stylesheet" href="css/blocks.css?v=20261113083220">
-<link rel="stylesheet" href="css/demos.css?v=20261113083220">
+<link rel="stylesheet" href="css/blocks.css?v=20261127134427">
+<link rel="stylesheet" href="css/demos.css?v=20261127134427">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
         onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}]})"></script>
@@ -690,7 +690,7 @@ body.inclass .deck-slide.fitting{display:flex; visibility:hidden}
 <section class="deck-slide part" data-notes="<p>All right, welcome. In the last couple of videos we stepped the ball after release with Euler's method, and we saw that a shorter step follows the path more closely. That leaves a question. How short is short enough, when there's no formula to check the answer against? In this video I want to answer that on one problem with the same ball. Then we'll look at two steppers, which is what I'll call a method for taking a step, that look at the forces more than once in a step, and we'll count how much work each one takes to get there. So let's take a look.</p>">
   <div class="head">
     <p class="course">Computational Physical Modeling</p>
-    <p class="say">How short a step is short enough, and the work it takes to find out</p>
+    <p class="say">Heun and RK4</p>
   </div>
 </section>
 
@@ -714,45 +714,26 @@ body.inclass .deck-slide.fitting{display:flex; visibility:hidden}
   </div>
 </section>
 
-<section class="deck-slide full" data-notes="<p>So let's step it with Euler. First with one step a frame, 40 milliseconds, 19 steps to 0.96 seconds. The gray curve behind it is the path the equations describe. We can't write it down, so I've drawn it from a run with a much better stepper, and by the end of this video we'll see why we can trust it. But in practice you don't have that curve. All you have is your runs. So how do we know if 40 milliseconds is short enough? You might think, just take a really short step, say a tenth of a millisecond. But that's just another run. It's probably closer, but by how much?</p><p>So here's the idea. Halve the step, run it again, and see how far the answer at 0.96 seconds moves. Watch. At 20 milliseconds it moves 72 millimeters. That's how far the ball's whole position moves, not just its height. Each faded line is a run we've already done. Keep halving, and the moves get smaller, until at 0.625 milliseconds, 1,216 steps, it moves 2.2 millimeters. That's under our 3, so we stop. Halving until a halving moves the answer less than what you need is called a convergence study. If you've run a finite element model, you may have done the same thing with the mesh. You refine it until the stress you care about stops changing.</p>">
+<section class="deck-slide full" data-notes="<p>So let's step it with Euler. First with one step a frame, 40 milliseconds, 19 steps to 0.96 seconds. That's the left panel, the whole flight from the side. The gray curve is the path the equations describe. We can't write it down, so I've drawn it from a run with a much better stepper, and by the end of this video we'll see why we can trust it. But in practice you don't have that curve. All you have is your runs. So how do we know if 40 milliseconds is short enough? You might think, just take a really short step, say a tenth of a millisecond. But that's just another run. It's probably closer, but by how much?</p><p>So here's the idea. Halve the step, run it again, and see how far the answer at 0.96 seconds moves. The right panel zooms in on the box at the end of the flight, at the same scale both ways. The small circles are the steps of the run we're on, and the dot is where each run ends. The gold line joins each run's end to the end of the run before, and that's the move, how far the ball's whole position shifted. At 20 milliseconds the end moves 72 millimeters. Halve again and the steps double, and the end moves 36. Then 18, and so on. Each halving halves the move, because Euler's error, how far a run ends from the path, is about proportional to the step. At 0.625 milliseconds, 1,216 steps, the move is 2.2 millimeters. That's under our 3, so we stop. Halving until the answer stops moving like this is called a convergence study. If you've run a finite element model, you may have done the same thing with the mesh.</p><p>And what did it cost? Every Euler step works out the forces on the ball once, one call to the rate function, and we call that an evaluation. The study counts every run, because we couldn't know in advance which one would agree. So it's 19 steps, plus 38, all the way up to 1,216, which is 2,413 evaluations. On our ball that's a blink. But in a model of a seated occupant, each evaluation works out the forces on every body segment, and in a model of the air around the ball it might be a whole flow calculation. There, the evaluations are the cost.</p>">
   <div class="head">
-    <p class="say">Halving Euler's step until the answer moves less than 3&nbsp;mm takes <span class="def">six halvings, to 1,216 steps</span> of 0.625&nbsp;ms.</p>
-    <p class="sub">Gray is <span class="term">the path</span>, the model's exact flight. The <span class="term">move</span> is how far the answer at 0.96&nbsp;s shifts on a halving. Halving until it is small enough is a <span class="term">convergence study</span>.</p>
+    <p class="say">Halving Euler's step until the answer moves less than 3&nbsp;mm takes <span class="def">six halvings and 2,413 evaluations</span>.</p>
+    <p class="sub">Gray is <span class="term">the path</span>, the model's exact flight. The <span class="term">move</span> is how far the answer at 0.96&nbsp;s shifts on a halving. An <span class="term">evaluation</span> works out the forces once, one per Euler step.</p>
   </div>
   <div class="stage">
-    <figure class="figure wide" data-fig="lec26-halve"><div class="fig-body"></div></figure>
-  </div>
-</section>
-
-<section class="deck-slide full" data-notes="<p>Now let's zoom in on the end of the flight, the last half meter before 0.96 seconds, at the same scale both ways. The small circles are the steps of the run we're on, and the dot is where each run ends. With 40 millisecond steps the last step starts above this window, so all we see is its end. Halve the step and you double the steps, so the circles get twice as dense each time.</p><p>And watch the ends. The gold line joins each run's end to the end of the run before, and that's the move. At the first halving the end moves 72 millimeters. At the next, 36. Then 18, and so on. Each time we double the steps, the end moves half as far. That's because Euler's error, how far a run ends from the path, is about proportional to the step. Halve the step and you halve the error, and the move between two runs halves with it. By the sixth halving, 1,216 steps, the move is 2.2 millimeters, and the ends are piling up close together.</p>">
-  <div class="head">
-    <p class="say">Each halving <span class="def">doubles Euler's steps and halves the move</span>, from 72&nbsp;mm at the first to 2.2&nbsp;mm at the sixth.</p>
-  </div>
-  <div class="stage">
-    <figure class="figure wide" data-fig="lec26-ends"><div class="fig-body"></div></figure>
+    <figure class="figure wide" data-fig="lec26-study"><div class="fig-body"></div></figure>
   </div>
 </section>
 
 <section class="deck-slide full" data-notes="<p>Now, two runs agreeing isn't quite the same as being close to the path. So how far off is the 1,216-step run? In practice we can't answer that by looking, because we don't have the path. But here I'll use it just to show you what's going on. Here's a line, in millimeters, of how far each run is from the path at 0.96 seconds. These are distances from the path now, not moves. The run of 608 steps is about 4.5 away, and the run of 1,216 is about half that. So the last move was about 2.2.</p><p>The runs close in on the path from one side, so the distance still to go is the sum of all the moves still to come. Watch them come in. Each run is half as far as the one before, so the moves are about 1.1 millimeters, then a half of that, then a quarter, and so on. Add those up and you get about 2.2 millimeters, the same as the last move. So the last move tells us about how far the finer run still is from the path. That also tells us which run to keep. The coarser run is one more move away, about twice as far off. So we keep the finer run, the one with 1,216 steps.</p>">
   <div class="head">
-    <p class="say">Because Euler's moves halve, the moves still to come add up to about the last move, so <span class="def">the 1,216-step run is about 2.2&nbsp;mm from the path</span>.</p>
+    <p class="say">The last move, 2.2&nbsp;mm, <span class="def">estimates how far the 1,216-step run is from the path</span>.</p>
   </div>
   <div class="stage">
     <figure class="figure wide" data-fig="lec26-left"><div class="fig-body"></div></figure>
   </div>
 </section>
 
-<section class="deck-slide full" data-notes="<p>So what did that cost? Every Euler step works out the forces on the ball once, where the ball is at the start of the step. In the program that's one call to the rate function, and we call each of those an evaluation. The study has to count every run, not just the last one, because we couldn't know in advance which run would agree. So that's 19 steps, plus 38, plus 76, all the way up to 1,216. That adds up to 2,413 evaluations.</p><p>On our ball that doesn't matter much. The forces are three lines of arithmetic, and a laptop runs the whole study in a blink. But think about a model of a seated occupant with many body segments, where each evaluation works out the forces on every segment. Or a model of the air flowing around the ball, where each evaluation might be a whole flow calculation. There, working out the forces is almost all of the run time, so the number of evaluations is the cost.</p>">
-  <div class="head">
-    <p class="say">Euler's study works out the forces <span class="def">2,413 times</span>, once for every step of every run.</p>
-    <p class="sub">Working out the forces once is one <span class="term">evaluation</span>, one call to the rate function.</p>
-  </div>
-  <div class="stage">
-    <figure class="figure wide" data-fig="lec26-evals"><div class="fig-body"></div></figure>
-  </div>
-</section>
-
-<section class="deck-slide full" data-notes="<p>So can we get there with fewer evaluations? Let's look at where Euler's error comes from, in one step. This is the first 40 millisecond step, from 0.20 to 0.24 seconds after release. Euler takes the climb at the start, 3.95 meters per second, and holds it for the whole step. So it rises 158 millimeters.</p><p>But gravity and drag are slowing the climb the whole time. By the end of the step, the path is only climbing at about 3.54. So the path rises 150 millimeters, and Euler ends up 8 millimeters too high, in one step.</p>">
+<section class="deck-slide full" data-notes="<p>So Euler got there, but it took 2,413 evaluations. Can we get there with fewer? Let's look at where Euler's error comes from, in one step. This is the first 40 millisecond step, from 0.20 to 0.24 seconds after release. Euler takes the climb at the start, 3.95 meters per second, and holds it for the whole step. So it rises 158 millimeters.</p><p>But gravity and drag are slowing the climb the whole time. By the end of the step, the path is only climbing at about 3.54. So the path rises 150 millimeters, and Euler ends up 8 millimeters too high, in one step.</p>">
   <div class="head">
     <p class="say">Euler holds the starting climb of 3.95&nbsp;m/s for the whole step, so in the first 40&nbsp;ms step it <span class="def">rises 158&nbsp;mm where the path rises 150&nbsp;mm</span>.</p>
   </div>
@@ -771,37 +752,19 @@ body.inclass .deck-slide.fitting{display:flex; visibility:hidden}
   </div>
 </section>
 
-<section class="deck-slide full" data-notes="<p>Now RK4 takes the same idea further. RK4 is short for the fourth-order Runge-Kutta method, and it works out the forces four times a step. Once at the start, where the climb is 3.95. Then it moves half a step with that, and looks again at the middle, where it gets about 3.74. Then it goes back to the start, moves half a step with that 3.74, and looks at the middle a second time. That second look starts from a better estimate of the middle than the first one did. And then it moves a full step with the third look and looks at the end, where the climb is about 3.54.</p><p>Then it moves the ball at a weighted average of the four, one part start, two parts each middle, one part end, divided by six. Why count the middle twice? Well, for a curve that bends, the value at the middle of a step is usually closer to the average over the step than the value at either end. And on our ball it lands within a millionth of a millimeter of the path. That's four evaluations a step, twice Heun's and four times Euler's. The code for it is on the notes page.</p>">
+<section class="deck-slide full" data-notes="<p>Now RK4 takes the same idea further. RK4 is short for the fourth-order Runge-Kutta method, and it works out the forces four times a step. Every move it makes starts from the start of the step, and only the last one is kept. Let's go through it.</p><p>Each look works out the forces at one state, and that gives us two things, the climb there and the acceleration there. One. Look at the start. The climb is 3.95, and gravity and drag give an acceleration of about minus 10.3. Two. Take half a step with those, so the height moves with the climb and the climb moves with the acceleration, and look again at the middle. The climb there is 3.7396. That half step used the rates from the start, so it's Euler's mistake over half a step. So three. Go back to the start and take the half step again, this time with the rates from look 2, and look at the middle a second time. That's a better estimate of the middle, and the climb comes out 3.7402, just a little different. Four. Go back to the start, take a full step with look 3's rates, and look at the end, where the climb is about 3.54.</p><p>And five. From the start, move the ball at a weighted average of the four, one part start, two parts each middle, one part end, divided by six. That's 3.7400 for the climb, and the velocity steps the same way with the four accelerations. And the path's own average climb over this step is 3.7400. Heun's average was 3.7396. Why count the middle twice? Well, for a curve that bends, the value at the middle of a step is usually closer to the average over the step than the value at either end. On our ball it lands within a millionth of a millimeter of the path. That's four evaluations a step, twice Heun's and four times Euler's. The code for it is on the notes page.</p>">
   <div class="head">
-    <p class="say"><span class="term">RK4</span> works out the forces <span class="def">four times a step</span> and lands within a millionth of a millimeter of the path.</p>
-    <p class="sub">It looks at the start, twice at the middle and at the end, and moves at a weighted average of the climbs it finds: (1st + 2&nbsp;&times;&nbsp;2nd + 2&nbsp;&times;&nbsp;3rd + 4th)&nbsp;&divide;&nbsp;6.</p>
+    <p class="say"><span class="term">RK4</span> works out the forces <span class="def">four times a step</span> and lands within a millionth of a&nbsp;mm of the path.</p>
+    <p class="sub">A look works out the forces at one state, which gives its rates: the climb and the acceleration.</p>
   </div>
   <div class="stage">
     <figure class="figure wide" data-fig="lec26-rk41"><div class="fig-body"></div></figure>
   </div>
 </section>
 
-<section class="deck-slide full" data-notes="<p>Now let's run the same halving study with all three. Euler is the red line from before. Heun's first two runs, at one and two steps a frame, already agree to about 0.20 millimeters, way under our 3 millimeter line. RK4's first two runs agree to about a hundred-thousandth of a millimeter.</p><p>And notice the slopes. Each halving cuts Heun's move to about a quarter, and RK4's to about a sixteenth, where Euler's only halves. A sixteenth is a half four times over, and that's where the fourth-order in RK4's name comes from. So the better steppers start much closer to the path, and they close in faster too. And this is why we can trust the gray path I've been drawing. RK4's moves are tiny and shrink to a sixteenth every halving, so a run with very short RK4 steps is as good as exact for anything we'd measure.</p>">
+<section class="deck-slide full" data-notes="<p>Now let's run the same halving study with Heun and RK4, and this time count evaluations, because that's the fair comparison. A Heun step works out the forces twice and an RK4 step four times, so comparing them step for step would flatter them. Here's the number of evaluations each study needs, against the precision we ask for, which is the distance two runs have to agree within. Finer is to the right. Watch the line sweep across.</p><p>It stops at our 3 millimeters. Heun's first two runs, 19 steps and 38 steps at two evaluations each, already agree to about 0.20 millimeters, way under 3. That's 114 evaluations. RK4's same two runs at four each are 228. And Euler, from before, 2,413. So for our problem Heun wins, at about a twentieth of Euler's work. RK4 is far more accurate than we asked for, but we paid for that accuracy and didn't use it.</p><p>Now keep going. Why does Euler pull away while the other two stay low? Look at the stairs. Each tread is one more halving. Euler's move only halves on each halving, so a halving buys it twice the precision, and its treads are narrow. Each halving cuts Heun's move to about a quarter, so its treads are twice as wide, and RK4's to about a sixteenth. RK4 never needs a second halving on this plot at all, because its first two runs already agree to about a hundred-thousandth of a millimeter. A sixteenth is a half four times over, and that's where the fourth-order in RK4's name comes from. So once we ask for better than about 0.20 millimeters, Heun needs a second halving, 266 evaluations, and RK4's 228 becomes the cheapest. And Euler keeps climbing. Each time we ask for ten times the precision, it needs about ten times the work, and by a hundredth of a millimeter it's past half a million. So it's a good idea to decide the precision first, and then pick the stepper.</p><p>And this is why we can trust the gray path I've been drawing. RK4's moves are tiny and shrink to a sixteenth every halving, so a run with very short RK4 steps is as good as exact for anything we'd measure.</p>">
   <div class="head">
-    <p class="say">Heun and RK4 <span class="def">agree within 3&nbsp;mm at the first halving</span>, and each halving cuts their moves to a quarter and a sixteenth.</p>
-  </div>
-  <div class="stage">
-    <figure class="figure wide" data-fig="lec26-halving"><div class="fig-body"></div></figure>
-  </div>
-</section>
-
-<section class="deck-slide full" data-notes="<p>So let's count. Heun's study is two runs, 19 steps and 38 steps, at two evaluations a step. That's 114. RK4's is the same two runs at four evaluations a step, so 228. And Euler, from before, 2,413.</p><p>So for our problem Heun wins, at about a twentieth of Euler's work. RK4 is far more accurate than we asked for, but we paid for that accuracy and didn't use it.</p>">
-  <div class="head">
-    <p class="say">To agree within 3&nbsp;mm, Heun's study takes <span class="def">114 evaluations</span>, RK4's 228 and Euler's 2,413.</p>
-  </div>
-  <div class="stage">
-    <figure class="figure wide" data-fig="lec26-evals3"><div class="fig-body"></div></figure>
-  </div>
-</section>
-
-<section class="deck-slide full" data-notes="<p>But that depends on the precision we ask for. Here's the number of evaluations each study needs, against the precision, which is the distance two runs have to agree within. Finer is to the right. Watch the line sweep across. At 3 millimeters it's the three numbers we just counted, and Heun has the fewest.</p><p>Once we ask for better than about 0.20 millimeters, Heun needs a second halving, 266 evaluations, and RK4's 228 becomes the cheapest. And Euler keeps climbing. Each time we ask for ten times the precision, it needs about ten times the work, and by a hundredth of a millimeter it's past half a million. So it's a good idea to decide the precision first, and then pick the stepper.</p>">
-  <div class="head">
-    <p class="say">When two runs must agree within less than 0.20&nbsp;mm, <span class="def">RK4's study takes the fewest evaluations</span>.</p>
+    <p class="say">At 3&nbsp;mm, Heun's study takes <span class="def">114 evaluations</span>, RK4's 228 and Euler's 2,413, and below 0.20&nbsp;mm RK4's is the cheapest.</p>
   </div>
   <div class="stage">
     <style>[data-fig="lec26-cost"] path{fill:none}</style>
@@ -809,7 +772,8 @@ body.inclass .deck-slide.fitting{display:flex; visibility:hidden}
   </div>
 </section>
 
-<section class="deck-slide full" data-notes="<p>So here's the answer to our problem. At 0.96 seconds after release the ball is 4.043 meters up and 5.966 meters across the floor from where it was released. That's Heun's run with 20 millisecond steps. When you report a stepped answer like this, report three things with it. The step you used, 20 milliseconds. The last move, how far the answer moved on the final halving, 0.20 millimeters. And how many evaluations it took, 114.</p><p>For Euler it would be 0.625 milliseconds, 2.2 millimeters and 2,413. We saw on the halving plot that Heun's moves shrink to a quarter each time, so the moves still to come add up to about a third of the last one. That's about 0.07 millimeters left, well under our 3. So for Heun and RK4 the last move is more than the error left, which makes it a safe number to report.</p><p>Now look at the tracked frame. It's about 9.5 centimeters from our answer, and most of that is sideways, out of this view. That gap isn't the stepping, because the stepping is settled to under a tenth of a millimeter. It comes from the start, which carries the tracking noise, and from how well drag with this k describes the ball. A shorter step can't close it. That's the point of settling the stepping first. Once it's settled, whatever gap is left belongs to the model and the data.</p><p>Hopefully this gives you an idea of how to pick a step when there's nothing exact to check against. Thanks a lot for watching, and we'll see you in the next video.</p>">
+
+<section class="deck-slide full" data-notes="<p>So here's the answer to our problem. At 0.96 seconds after release the ball is 4.043 meters up and 5.966 meters across the floor from where it was released. That's Heun's run with 20 millisecond steps. When you report a stepped answer like this, report three things with it. The step you used, 20 milliseconds. The last move, how far the answer moved on the final halving, 0.20 millimeters. And how many evaluations it took, 114.</p><p>Heun's moves shrink to a quarter each time, so the moves still to come add up to about a third of the last one. That's about 0.07 millimeters left, well under our 3. So for Heun and RK4 the last move is more than the error left, which makes it a safe number to report.</p><p>Now look at the tracked frame. It's about 9.5 centimeters from our answer, and most of that is sideways, out of this view. That gap isn't the stepping, because the stepping is settled to under a tenth of a millimeter. It comes from the start, which carries the tracking noise, and from how well drag with this k describes the ball. A shorter step can't close it. That's the point of settling the stepping first. Once it's settled, whatever gap is left belongs to the model and the data.</p><p>Hopefully this gives you an idea of how to pick a step when there's nothing exact to check against. Thanks a lot for watching, and we'll see you in the next video.</p>">
   <div class="head">
     <p class="say">Heun, with 20&nbsp;ms steps and 114 evaluations, puts the ball at 0.96&nbsp;s <span class="def">4.043&nbsp;m up and 5.966&nbsp;m across the floor</span> from the release point.</p>
     <p class="sub">Report the step, the last move and the evaluations: 20&nbsp;ms, 0.20&nbsp;mm and 114. Heun's moves shrink to a quarter, so the error left is about a third of the last move, 0.07&nbsp;mm.</p>
@@ -826,6 +790,6 @@ body.inclass .deck-slide.fitting{display:flex; visibility:hidden}
 <div class="deck-notes"></div>
 
 
-<script type="module" src="js/bundle/lecture-26.js?v=20261113083220"></script>
+<script type="module" src="js/bundle/lecture-26.js?v=20261127134427"></script>
 </body>
 </html>

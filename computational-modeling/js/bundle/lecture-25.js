@@ -1280,7 +1280,8 @@ setTimeout(() => {
    NGSIM class of Chris's Traffic Sim calibration (v_d 30.2 m/s, T 1.39 s,
    g0 1.95 m, a_max 1.27, b 1.7 m/s^2, delta 4, length 4.4 m), the wanted gap's
    dynamic part held at or above 0 as in the sim, Euler h = 0.1 s.
-   lec25-leader:     the recorded car's speed, 0.45 m/s lowest at 31 s.
+   lec25-road:       the road from above, the recorded car (0.45 m/s lowest at
+                     31 s) and the 20 model cars behind it (animated).
    lec25-chainstate: the chain's state and what each car's rate reads (animated).
    lec25-gapacc:     IDM acceleration against the gap at 8 m/s, level and closing
                      at 3 m/s: zero at 13.1 and 21.3 m.
@@ -1355,7 +1356,7 @@ setTimeout(() => {
      each; the still state shows all four. */
   hosts('lec25-loop').forEach(host => {
     const svg = el('svg', {viewBox: '0 0 460 244', class: 'loop', role: 'img',
-      'aria-label': 'Three boxes in a loop: the state, the rate function, and the step line s = s + h times the rate. The state is 6 numbers for the ball, 2 for the occupant, 40 for 20 cars and 11,436 for the slope lab; the rate is gravity and drag, the belt and the crash record, each driver and the car ahead, or contacts, friction and bonds. The step line is the same for all four.'}, host);
+      'aria-label': 'Three boxes in a loop: the state, the rate function, and the step line s = s + h times the rate. The state is 6 numbers for the ball, 2 for the occupant, 40 for 20 cars and more than 19,000 for the slope lab; the rate is gravity and drag, the belt and the crash record, each driver and the car ahead, or contacts, friction and bonds. The step line is the same for all four.'}, host);
     const defs = el('defs', {}, svg);
     const mk = el('marker', {id: 'loop-h', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto'}, defs);
     el('path', {d: 'M0 0L10 5L0 10z', fill: '#6b655a'}, mk);
@@ -1371,7 +1372,7 @@ setTimeout(() => {
     el('path', {d: 'M354 150V206H346', class: 'arr', fill: 'none', 'marker-end': 'url(#loop-h)'}, svg);
     el('path', {d: 'M116 208H106V152', class: 'arr', fill: 'none', 'marker-end': 'url(#loop-h)'}, svg);
     const rows = [['ball: 6 numbers', 'gravity and drag'], ['occupant: 2 numbers', 'belt and crash record'],
-                  ['20 cars: 40 numbers', 'each driver and the car ahead'], ['slope lab: 11,436 numbers', 'contacts, friction and bonds']];
+                  ['20 cars: 40 numbers', 'each driver and the car ahead'], ['slope lab: 19,000+ numbers', 'contacts, friction and bonds']];
     const txt = rows.map((r, i) => [el('text', {x: 106, y: 52 + 25 * i, 'text-anchor': 'middle'}, svg),
                                     el('text', {x: 354, y: 52 + 25 * i, 'text-anchor': 'middle'}, svg)]);
     txt.forEach((p, i) => { p[0].textContent = rows[i][0]; p[1].textContent = rows[i][1]; });
@@ -1381,7 +1382,11 @@ setTimeout(() => {
   /* lec25-grain: a patch of 28 grains from the lab slope's starting packing
      (classroom/base_scenario.json of the DEM, positions relative to the grain
      at (0.56, 17.0) m, radii in m). The marked grain moves and turns, so its six
-     numbers are the position, the velocity, the rotation and the rotation rate. */
+     numbers are the position, the velocity, the rotation and the rotation rate.
+     The bond to the grain below carries two more, built up step by step in the
+     engine (2D_Simulation.wgsl): its shear force (bond_tangent_force) and its
+     twist (theta_b). Unbonded touching pairs carry a friction force
+     (tangent_force). 3,847 bonds: the count the discrete-evaluation page gives. */
   hosts('lec25-grain').forEach(host => {
     const G = [[-1.71, -4.97, 1.045], [3.87, -4.08, 1.001], [-4.68, -2.48, 1.066], [-2.45, -2.85, 1.202], [1.96, -4.78, 0.831],
       [4.0, -2.02, 1.06], [-3.44, -0.95, 0.922], [0.14, -4.46, 0.879], [2.24, -3.04, 0.932], [-2.11, 0.7, 1.202],
@@ -1391,11 +1396,13 @@ setTimeout(() => {
       [-1.68, 5.7, 0.945], [0.4, 6.08, 1.173], [5.12, 1.69, 0.826]];
     const S = 15.5, CX = 124, CY = 100, X = x => CX + S * x, Y = y => CY - S * y;
     const svg = el('svg', {viewBox: '0 0 460 200', class: 'grain', role: 'img',
-      'aria-label': 'A patch of 28 round grains from the lab slope, packed together. One grain is marked. A dot at its center is labeled x, y, an arrow from it is labeled v_x, v_y, and a line from its center to its edge turns as it rotates, labeled rotation and rotation rate. Beside it: 6 numbers a grain, times 1,906 grains, makes 11,436 numbers in the state.'}, host);
+      'aria-label': 'A patch of 28 round grains from the lab slope, packed together. One grain is marked. A dot at its center is labeled x, y, an arrow from it is labeled v_x, v_y, and a line from its center to its edge turns as it rotates, labeled rotation and rotation rate. A bond joins it to the grain below, labeled shear force and twist. Beside it: 6 numbers for each of 1,906 grains, 2 for each of 3,847 bonds, and a friction force at each contact, more than 19,000 numbers in the state.'}, host);
     const defs = el('defs', {}, svg);
     const mk = el('marker', {id: 'gr-h', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto'}, defs);
     el('path', {d: 'M0 0L10 5L0 10z', fill: '#8A6508'}, mk);
     G.forEach((g, i) => { if (i !== 14) el('circle', {cx: X(g[0]), cy: Y(g[1]), r: S * g[2], class: 'gr'}, svg); });
+    /* the bond to grain 10, directly below; drawn under the marked grain */
+    const bond = el('line', {x1: X(G[10][0]), y1: Y(G[10][1]), class: 'bond'}, svg);
     const me = el('g', {}, svg);
     el('circle', {cx: 0, cy: 0, r: S * 1.026, class: 'gh'}, me);
     const mark = el('line', {x1: 0, y1: 0, x2: S * 1.026, y2: 0, class: 'mark'}, me);
@@ -1405,12 +1412,14 @@ setTimeout(() => {
     label(me, -4, 6, 'x, y', {'text-anchor': 'end', class: 'gl'});
     label(me, 50, -14, 'v_x, v_y', {class: 'gl'});
     label(me, 4, -28, 'θ, ω', {class: 'gl'});
-    [['each grain: position, velocity,', 0], ['rotation and rotation rate', 1], ['6 numbers × 1,906 grains', 3], ['= 11,436 numbers in the state', 4]]
-      .forEach(([t, k]) => { el('text', {x: 268, y: 62 + 22 * k, class: k > 2 ? 'big' : ''}, svg).textContent = t; });
+    const bl = el('text', {x: X(G[10][0]) + 10, y: Y(G[10][1]) - 14, class: 'gl'}, svg); bl.textContent = 'bond: shear force, twist';
+    [['grains: 6 numbers × 1,906', 0, 'big'], ['bonds: 2 numbers × 3,847', 1, 'big'], ['contacts: a friction force each', 2, ''], ['= more than 19,000 numbers', 4, 'big']]
+      .forEach(([t, k, c]) => { el('text', {x: 262, y: 56 + 24 * k, class: c}, svg).textContent = t; });
     const NF = 60;
     animate(host, NF, () => 50, f => {
       const u = f / (NF - 1), dx = 9 * u, dy = -3 * u, th = -2.2 * u;
       me.setAttribute('transform', 'translate(' + (X(0) + dx).toFixed(1) + ' ' + (Y(0) + dy).toFixed(1) + ')');
+      bond.setAttribute('x2', (X(0) + dx).toFixed(1)); bond.setAttribute('y2', (Y(0) + dy).toFixed(1));
       mark.setAttribute('x2', (S * 1.026 * Math.cos(th)).toFixed(1)); mark.setAttribute('y2', (S * 1.026 * Math.sin(th)).toFixed(1));
     });
   });
@@ -1419,8 +1428,8 @@ setTimeout(() => {
   /* lec25-chainstate: the chain's state, a position and a speed for each car;
      each car's rate reads the car ahead. The arrows appear from the front back. */
   hosts('lec25-chainstate').forEach(host => {
-    const svg = el('svg', {viewBox: '0 0 460 150', class: 'chainst', role: 'img',
-      'aria-label': 'A line of cars on a road, the recorded car in front at the right, then car 1, car 2, car 3 and so on back to car 20 at the left. Under each car its two numbers, its position x and speed v. An arrow from each car to the one behind it reads: gap and closing speed.'}, host);
+    const svg = el('svg', {viewBox: '0 0 460 168', class: 'chainst', role: 'img',
+      'aria-label': 'A line of cars on a road, the recorded car in front at the right, then car 1, car 2, car 3 and so on back to car 20 at the left. Under each car its two numbers, its position x and speed v. An arrow from each car to the one behind it reads: gap and closing speed. Last: each model car can have its own driver values, desired speed, time headway, standstill gap, maximum acceleration and comfortable braking.'}, host);
     const defs = el('defs', {}, svg);
     const mk = el('marker', {id: 'cs-h', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto'}, defs);
     el('path', {d: 'M0 0L10 5L0 10z', fill: '#8A6508'}, mk);
@@ -1441,7 +1450,10 @@ setTimeout(() => {
       if (!i) el('text', {x: 230, y: 20, 'text-anchor': 'middle', class: 'rd'}, g).textContent = 'each car reads the gap to the car ahead and how fast it is closing';
       return g;
     });
-    animate(host, 4, () => 700, n => arrows.forEach((g, i) => g.classList.toggle('on', i < n)));
+    /* last step: the driver values belong to each car, so they can differ car to car */
+    const own = el('g', {class: 'ar'}, svg);
+    label(own, 230, 158, 'each model car can have its own driver values: v_d, T, g_0, a_max and b', {'text-anchor': 'middle', class: 'rd'});
+    animate(host, 5, () => 900, n => { arrows.forEach((g, i) => g.classList.toggle('on', i < n)); own.classList.toggle('on', n >= 4); });
   });
 
   /* lec25-gapacc: the IDM acceleration against the gap at 8 m/s, with the car
@@ -1473,31 +1485,31 @@ setTimeout(() => {
     const u = t => 100 * Math.exp(-z * wn * t) * (Math.cos(wd * t) + z * wn / wd * Math.sin(wd * t));
     const T = [], U = [];
     for (let t = 0; t <= 0.3 + 1e-9; t += 0.001) { T.push(t * 1e3); U.push(u(t)); }
-    const Td = 2 * Math.PI / wd, xr = [0, 300], yr = [-60, 140], NF = 61;
+    const Td = 2 * Math.PI / wd, xr = [0, 300], yr = [-80, 120], NF = 61;
     animate(host, NF, () => 40, f => {
       const m = Math.round(f / (NF - 1) * (T.length - 1)) + 1, end = f === NF - 1;
       host.textContent = '';
-      diagram(host, {w: 440, h: 180, xRange: xr, yRange: yr, zero: true,
+      diagram(host, {w: 440, h: 150, xRange: xr, yRange: yr, zero: true,
         alt: 'The occupant\'s travel with no forcing, pulled 100 mm forward and let go. It swings back past zero to about 38 mm the other way, returns to about 14 mm, and has nearly stopped by 300 ms. One full swing takes ' + (Td * 1e3).toFixed(0) + ' ms.',
-        leads: end ? [{from: [0, 116], to: [Td * 1e3, 116], cls: 'level'}] : [],
+        leads: end ? [{from: [0, -70], to: [Td * 1e3, -70], cls: 'level'}] : [],
         curves: [{x: T.slice(0, m), y: U.slice(0, m)}],
         points: [{x: T[m - 1], y: U[m - 1]}],
         notes: [...axis(xr, yr, [0, 100, 200], [-50, 50, 100], 'time (ms) →', '↑ travel u (mm)'),
-          ...(end ? [{x: Td * 1e3 + 6, y: 116, dy: 4, anchor: 'start', cls: 'hi', text: 'one swing, ' + (Td * 1e3).toFixed(0) + ' ms'},
+          ...(end ? [{x: Td * 1e3 + 6, y: -70, dy: 4, anchor: 'start', cls: 'hi', text: 'one swing, ' + (Td * 1e3).toFixed(0) + ' ms'},
                      {x: Td * 1e3, y: u(Td), dx: 6, dy: -6, anchor: 'start', cls: 'hi', text: u(Td).toFixed(0) + ' mm left after one swing'}] : [])]});
     });
   });
 
   /* lec25-afree: IDM acceleration on an open road, a_max (1 - (v / v_d)^4). */
   hosts('lec25-afree').forEach(host => {
-    const A = 1.27, VD = 30.2, xr = [0, 34], yr = [-0.2, 1.6], V = [], Y = [];
-    for (let v = 0; v <= 32; v += 0.1) { V.push(v); Y.push(A * (1 - (v / VD) ** 4)); }
+    const A = 1.27, VD = 30.2, xr = [0, 34], yr = [-0.3, 1.7], V = [], Y = [];
+    for (let v = 0; v <= VD + 1e-9; v += 0.1) { V.push(v); Y.push(A * (1 - (v / VD) ** 4)); }
     diagram(host, {w: 440, h: 180, xRange: xr, yRange: yr, zero: true,
       alt: 'Acceleration on an open road against the driver\'s speed. It is 1.27 m/s squared from a standstill, still 1.26 at 8 m/s and 1.03 at 20 m/s, then falls quickly to zero at the desired speed, 30.2 m/s.',
       curves: [{x: V, y: Y}],
       points: [{x: 0, y: A}, {x: 8, y: A * (1 - (8 / VD) ** 4)}, {x: VD, y: 0}],
-      notes: [...axis(xr, yr, [0, 10, 20, 30], [0.5, 1, 1.5], 'your speed v (m/s) →', '↑ acceleration (m/s²)'),
-        {x: 0, y: A, dx: 8, dy: 16, anchor: 'start', cls: 'acc', text: '1.27 m/s² from a stop'},
+      notes: [...axis(xr, yr, [0, 10, 20, 30], [0.5, 1], 'your speed v (m/s) →', '↑ acceleration (m/s²)'),
+        {x: 0, y: A, dx: 8, dy: -10, anchor: 'start', cls: 'acc', text: '1.27 m/s² from a stop'},
         {x: VD, y: 0, dx: -8, dy: -22, anchor: 'end', cls: 'hi', text: 'zero at the desired speed, 30.2 m/s'}]});
   });
 
@@ -1507,9 +1519,10 @@ setTimeout(() => {
     diagram(host, {w: 440, h: 180, xRange: xr, yRange: yr,
       alt: 'The wanted gap against speed, with the car ahead at the same speed: 1.95 m at a standstill, rising in a straight line, 13.1 m at 8 m/s and 43.7 m at 30 m/s.',
       curves: [{x: [0, 30], y: [G0, G0 + 30 * TH]}],
+      leads: [{from: [0.4, G0], to: [11.6, 4], cls: 'cast'}],
       points: [{x: 0, y: G0}, {x: 8, y: G0 + 8 * TH}, {x: 30, y: G0 + 30 * TH}],
       notes: [...axis(xr, yr, [0, 10, 20, 30], [10, 20, 30, 40], 'your speed v (m/s) →', '↑ wanted gap (m)'),
-        {x: 0, y: G0, dx: 8, dy: -8, anchor: 'start', cls: 'acc', text: 'g₀ = 1.95 m when stopped'},
+        {x: 12, y: 4, dx: 2, dy: 4, anchor: 'start', cls: 'acc', text: 'g₀ = 1.95 m when stopped'},
         {x: 8, y: G0 + 8 * TH, dx: 8, dy: 4, anchor: 'start', cls: 'hi', text: (Math.round((G0 + 8 * TH) * 10) / 10).toFixed(1) + ' m at 8 m/s'},
         {x: 30, y: G0 + 30 * TH, dx: -8, dy: 4, anchor: 'end', cls: 'hi', text: (Math.round((G0 + 30 * TH) * 10 + 1e-9) / 10).toFixed(1) + ' m at 30 m/s'}]});
   });
@@ -1521,7 +1534,7 @@ setTimeout(() => {
     const want = dv => G0 + Math.max(0, v * TH + v * dv / (2 * Math.sqrt(A * B)));
     const X = [], Y = [];
     for (let dv = -6; dv <= 5 + 1e-9; dv += 0.05) { X.push(dv); Y.push(want(dv)); }
-    diagram(host, {w: 440, h: 180, xRange: xr, yRange: yr,
+    diagram(host, {w: 440, h: 150, xRange: xr, yRange: yr,
       alt: 'The wanted gap at 8 m/s against how fast you are closing on the car ahead. At 0 it is 13.1 m. Closing at 3 m/s it is 21.2 m. When the car ahead is pulling away the wanted gap shrinks, to 4.9 m at 3 m/s apart, and stays at the 1.95 m standstill gap beyond about 4.1 m/s apart.',
       leads: [{from: [0, 0], to: [0, 29], cls: 'cast'}],
       curves: [{x: X, y: Y}],
@@ -1547,18 +1560,24 @@ setTimeout(() => {
         if (t < 0) continue; if (t > 30) break;
         ms.push(t); g.push(d.a[i] / 9.81);
       }
-      const xr = [0, 30], yr = [-170, 40];
-      diagram(host, {w: 440, h: 190, xRange: xr, yRange: yr, zero: true,
-        alt: 'The first 30 ms of the car\'s recorded acceleration in g, one sample every 0.08 ms, spiking as low as 157 g at 10.8 ms. Dashed lines mark the times solve_ivp steps to with its default settings, about 0.7 ms apart, so each step spans about 9 samples, and the 157 g spike falls between the steps at 10.4 and 11.0 ms.',
-        leads: STEPS.map(t => ({from: [t, yr[0]], to: [t, yr[1] - 14], cls: 'cast'})),
+      /* a band above the plot holds the two text labels; the step lines stop
+         below it, and the axis starts left of 0 so the tick labels sit clear */
+      const xr = [-3.5, 30], yr = [-175, 95], TOP = 48, ik = g.indexOf(Math.min(...g));
+      diagram(host, {w: 440, h: 210, xRange: xr, yRange: yr, zero: true,
+        alt: 'The first 30 ms of the car\'s recorded acceleration in g, one sample every 0.08 ms, spiking as low as 157 g at 10.8 ms. Dashed lines mark the times solve_ivp steps to with its default settings, about 0.7 ms apart, so each step spans about 9 samples, and the 157 g spike falls between the steps at 10.4 and 11.0 ms. Peak travel: 103.8 mm by default, 104.8 mm with max_step set to 80 microseconds.',
+        leads: STEPS.map(t => ({from: [t, yr[0]], to: [t, TOP], cls: 'cast'})),
         curves: [{x: ms, y: g, cls: 'thin'}],
-        notes: [...axis(xr, yr, [0, 10, 20, 30], [-150, -100, -50], 'time from impact (ms) →', '↑ car\'s acceleration (g)'),
-          {x: 30, y: 26, anchor: 'end', cls: 'hi', text: 'dashed: solve_ivp\'s own steps, about 9 samples apart'},
-          {x: 30, y: -128, anchor: 'end', text: 'peak travel: 103.8 mm by default, 104.8 mm with max_step = 80 \u00b5s'}]});
+        points: [{x: ms[ik], y: g[ik], r: 3.4, cls: 'redot'}],
+        notes: [...axis(xr, yr, [0, 10, 20, 30], [-150, -100, -50], '', ''),
+          {x: -3.5, y: 82, dx: 4, anchor: 'start', cls: 'hi', text: 'dashed lines: where solve_ivp stepped, about 9 samples apart'},
+          {x: -3.5, y: 64, dx: 4, anchor: 'start', text: 'peak travel: 103.8 mm by default, 104.8 mm with max_step = 80 µs'},
+          {x: ms[ik], y: -138, dx: 6, anchor: 'start', cls: 'hi halo', text: Math.round(g[ik]) + ' g at ' + ms[ik].toFixed(1) + ' ms, between two steps'},
+          {x: -3.5, y: 30, dx: 4, dy: -4, anchor: 'start', cls: 'halo', text: '↑ car\'s acceleration (g)'},
+          {x: 30, y: -175, dy: -5, anchor: 'end', cls: 'halo', text: 'time from impact (ms) →'}]});
     });
   });
 
-  if (any('lec25-leader', 'lec25-platoon', 'lec25-measured')) fetch('data/i80-leader-1673.json').then(r => r.json()).then(L => {
+  if (any('lec25-road', 'lec25-platoon', 'lec25-measured')) fetch('data/i80-leader-1673.json').then(r => r.json()).then(L => {
     /* the recorded leader, vehicle 1673 in lane 4, 70.1 s from 484.7 s into the
        record; 20 IDM followers ("normal" NGSIM class, rounded), Euler h = 0.1 s,
        started at the equilibrium spacing for the leader's first speed */
@@ -1585,15 +1604,36 @@ setTimeout(() => {
     const slope = dips.reduce((p, q) => p + (q.t - mt) * (q.x - mx), 0) / dips.reduce((p, q) => p + (q.t - mt) ** 2, 0);
     const kmh = slope * 3.6, ix = mx - slope * mt;
 
-    hosts('lec25-leader').forEach(host => {
-      const xr = [0, 72], yr = [0, 13], tl = X.map((_, i) => i * dt);
-      diagram(host, {w: 440, h: 190, xRange: xr, yRange: yr,
-        alt: 'The recorded car\'s speed over the 70 s it was in view on I-80. It starts near 11 m/s, slows to 0.45 m/s at 31 s, and speeds back up to about 10 m/s.',
-        curves: [{x: tl, y: V}],
-        points: [{x: il * dt, y: V[il]}],
-        notes: [...axis(xr, yr, [0, 20, 40, 60], [5, 10], 'time (s) →', '↑ speed (m/s)'),
-          {x: il * dt, y: V[il], dx: -8, dy: 4, anchor: 'end', cls: 'hi', text: V[il].toFixed(2) + ' m/s at ' + (il * dt).toFixed(0) + ' s'},
-          {x: 72, y: 12, anchor: 'end', text: 'NGSIM I-80, lane 4, 4:08 pm'}]});
+    /* lec25-road: the road from above, the recorded car and the 20 model cars
+       moving forward, red while slower than 2 m/s, so the slowdown can be seen
+       running back along the line (animated, one frame per 0.5 s) */
+    hosts('lec25-road').forEach(host => {
+      /* 350 m of road around the stop, so cars (4.4 m) and the gaps between them
+         are drawn to scale */
+      const lo = -20, hi = 330, SC = 440 / (hi - lo), PX = p => 10 + (p - lo) * SC, CW = 4.4 * SC;
+      const svg = el('svg', {viewBox: '0 0 460 130', class: 'road', role: 'img',
+        'aria-label': 'The road seen from above. A car recorded on I-80 drives in front, with 20 model cars behind it. All of them move forward. When the recorded car slows almost to a stop, the cars behind it turn red one after another, so the red patch of slow cars moves backward along the line while every car keeps moving forward.'}, host);
+      el('rect', {x: 10, y: 56, width: 440, height: 30, class: 'asphalt'}, svg);
+      el('line', {x1: 10, x2: 450, y1: 71, y2: 71, class: 'lane'}, svg);
+      el('line', {x1: PX(0), x2: 450, y1: 44, y2: 44, class: 'view'}, svg);
+      el('line', {x1: PX(0), x2: PX(0), y1: 40, y2: 48, class: 'view'}, svg);
+      el('text', {x: PX(0) + 4, y: 36}, svg).textContent = 'the I-80 cameras\u2019 view starts here and runs 500 m \u2192';
+      el('text', {x: 10, y: 104, 'text-anchor': 'start'}, svg).textContent = 'driving direction →';
+      el('text', {x: 10, y: 122, class: 'key'}, svg).textContent = 'red: slower than 2 m/s';
+      const clock = el('text', {x: 10, y: 20, class: 'clock'}, svg);
+      const cars = Array.from({length: N}, () => el('rect', {y: 65, width: CW, height: 12, rx: 1.2, class: 'mc'}, svg));
+      const rec = el('rect', {y: 65, width: CW, height: 12, rx: 1.2, class: 'rc'}, svg);
+      const tag = el('text', {y: 104, 'text-anchor': 'middle', class: 'tag'}, svg); tag.textContent = 'recorded car';
+      const every = 5, nf = Math.floor(steps / every) + 1;
+      animate(host, nf, () => 60, f => {
+        const k = Math.min(steps, f * every), t = tt[k], xl = at(X, t), vl = at(V, t);
+        /* x is the front bumper, so the car body runs back 4.4 m from it */
+        const place = (r, xp) => { r.setAttribute('x', (PX(xp) - CW).toFixed(1)); r.style.display = xp > lo && xp - 4.4 < hi ? '' : 'none'; };
+        cars.forEach((c, j) => { place(c, xs[k][j]); c.classList.toggle('slow', vs[k][j] < 2); });
+        place(rec, xl); rec.classList.toggle('slow', vl < 2);
+        tag.setAttribute('x', Math.min(PX(xl), 412).toFixed(1)); tag.style.display = xl < hi ? '' : 'none';
+        clock.textContent = t.toFixed(0) + ' s';
+      });
     });
 
     hosts('lec25-platoon').forEach(host => {
@@ -1693,12 +1733,15 @@ setTimeout(() => {
       el('path', {class: 'dmp', d: 'M36 128H90M160 118H90V138H160'}, svg);
       const rod = el('path', {class: 'dmp'}, svg);
       const mass = el('rect', {class: 'mass', y: 70, width: 70, height: 76, rx: 4}, svg);
-      const mt = el('text', {y: 112, 'text-anchor': 'middle'}, svg); mt.textContent = 'occupant';
+      const mt = el('text', {y: 104, 'text-anchor': 'middle'}, svg); mt.textContent = 'occupant';
+      const mk = el('text', {y: 122, 'text-anchor': 'middle'}, svg); mk.textContent = '75 kg';
+      el('text', {x: 100, y: 74, 'text-anchor': 'middle', class: 'k'}, svg).textContent = 'k = 296 kN/m';
+      el('text', {x: 100, y: 158, 'text-anchor': 'middle', class: 'c'}, svg).textContent = 'c = 2.8 kN·s/m';
       const clock = el('text', {x: 150, y: 18, 'text-anchor': 'middle', class: 'clock'}, svg);
       const PX = 0.55;
       const pose = um => {
         const L = 180 + PX * um;
-        mass.setAttribute('x', L); mt.setAttribute('x', L + 35);
+        mass.setAttribute('x', L); mt.setAttribute('x', L + 35); mk.setAttribute('x', L + 35);
         /* the spring: straight leads, eight zigzags between them */
         const a = 36, y = 92, lead = 14, z = (L - a - 2 * lead) / 8;
         let p = 'M' + a + ' ' + y + 'H' + (a + lead);

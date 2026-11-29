@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Extrapolation and uncertainty — Computational Physical Modeling</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
-  <link rel="stylesheet" href="css/blocks.css?v=20261113083220">
-  <link rel="stylesheet" href="css/demos.css?v=20261113083220">
+  <link rel="stylesheet" href="css/blocks.css?v=20261127134427">
+  <link rel="stylesheet" href="css/demos.css?v=20261127134427">
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
     onload="renderMathInElement(document.body, {
@@ -834,9 +834,6 @@
           <a href="propagating-by-resampling.html">Resampling</a>
         
           <span class="site-nav-sep">·</span>
-          <a href="reporting-an-interval.html">Reporting an interval</a>
-        
-          <span class="site-nav-sep">·</span>
           <a href="coverage.html">Coverage</a>
         
           <span class="site-nav-sep">·</span>
@@ -904,187 +901,292 @@
 
 <div class="claim">
   <span class="label">Claim</span>
-  <p class="exact">Uncertainty in a predicted value grows with the distance
-  <dfn data-g="extrapolation">extrapolated</dfn> beyond the data used to fit, because a small
-  change
-  in a fitted parameter is multiplied by that distance, linearly for a slope,
-  quadratically for a curvature. Inside the fitted region the curve is held from both sides,
-  and outside it only from one.</p>
-  <p class="plain">  A fitted curve is pinned where the data are, and past the last point it is only guessing, and
-  guessing worse the further it goes.</p>
+  <p class="exact">Take a fit as the true flight. Adding the tracker's noise to it at the frame times
+  and refitting, 1000 times, gives many slightly different predictions, and their spread says how far one prediction can be
+  trusted. A fit to a few frames pins the ball's position well in the middle of those frames and
+  its speed less well. An error in the speed is multiplied by the time ahead, so the spread grows
+  in a straight line with how far past the frames the prediction reaches. Predicting past the
+  frames is <dfn data-g="extrapolation">extrapolation</dfn>. Waiting for more frames narrows the
+  spread in two ways, since the frames span a longer time, which pins the speed down, and the
+  reach to the rim is shorter. On example shot 1144 the better speed accounts for most of the
+  narrowing. From 7 to 15 frames each four frames waited roughly halves the 90% interval on where
+  the ball comes down, and each frame buys a little less than the one before.</p>
+  <p class="plain">A line through a few noisy points can tilt a little. A small tilt moves the line
+  very little near the points and much more a second past them.</p>
 </div>
 
-<h2 id="how-the-spread-grows-with-distance">Growth of the Spread with Distance</h2>
+<h2 id="what-waiting-buys">Short, Medium and Long Records of One Shot</h2>
 
-<p>Take a fitted parabola $y = a + bt + ct^2$ with the parameters uncertain by $\delta a$, $\delta
-b$, $\delta c$. At a time $t$ beyond the data the prediction moves by</p>
+<p>The tracker records the ball 25 times a second, so its frames are 0.04&nbsp;s apart. A record is
+one shot's frames from before the ball leaves the hand to wherever the record stops. A short record
+stops 7 frames after release, where release is the frame of the hand's last upward push (the ball
+is off the hand from the next frame on). On example shot 1144 the short record's 7 fitted frames
+run from 0.04 to 0.28&nbsp;s after release. The ball comes down through rim height about
+1.2&nbsp;s after release, so a prediction from the short record reaches nearly a second past the
+last frame it has. The tracker also hands out medium and long records of the same shots, which
+typically stop 11 and 15 frames after release (0.44 and 0.60&nbsp;s on this shot). Bob's question
+in assignment&nbsp;8's extra problem is how much narrower the interval gets for each frame he
+waits.</p>
 
-$$\delta y \;\approx\; \delta a \;+\; \delta b\, t \;+\; \delta c\, t^2$$
+<p>The interval comes from <dfn data-g="resampling">resampling</dfn>, as on
+<a href="propagating-by-resampling.html">the resampling page</a>. Each rerun takes the fit as the
+true flight, adds a random error to every coordinate of the fit at each frame time, fits again and
+finds where the ball comes down. (Adding the errors to the recorded frames instead gives the same
+refits, because a least-squares fit is linear in the data, as the resampling page shows.) The
+errors are drawn from the normal distribution with a
+<dfn data-g="standard-deviation">standard deviation</dfn> of 3.07&nbsp;cm in height and 2.84&nbsp;cm
+in each direction on the floor (the tracker's own noise, from the header of the shots file). A
+standard deviation is the typical size of an error, and about two thirds of the draws are smaller
+than it. The 1000 answers are sorted, the lowest 50 and the highest 50 are left out, and the 51st
+to the 950th span the 90% interval. The 90% is the interval's
+<dfn data-g="confidence-level">level</dfn>, the share of the reruns it holds. Rerunning each record
+length answers Bob's question for one shot. This page explains why the answer probably comes out as
+it does, so the pattern can be predicted before the reruns are made and checked after.</p>
 
-<p>The first term is constant, the second grows with $t$, and the third with $t^2$. A curvature
-uncertain by 1% is 1% of the curve near the data and, three spans out, contributes nine times
-more than it did at the edge of them.</p>
+<h2 id="the-spread-grows-with-the-time-ahead">Spread a Tenth of a Second and a Second Ahead</h2>
 
-<p>Inside the fitted region the same arithmetic works the other way. A parameter change that lifts
-the curve on the left drops it on the right, so the data on both sides constrain it. The curve
-pivots about the middle of the data and does not move bodily. Past the last point there is
-nothing on the far side to push back.</p>
+<p>Take the short record of shot 1144 and look at where the reruns put the ball along the shot
+(the line across the floor from the first fitted frame toward the hoop). In the middle of the
+fitted frames, 0.16&nbsp;s after release, the middle 90% of the reruns lie within 3.4&nbsp;cm of
+each other. A tenth of a second after the last frame they are 10&nbsp;cm apart. At 1.20&nbsp;s,
+the crossing (where the fit brings the ball down through rim height), they are 46&nbsp;cm
+apart.</p>
 
-<h2 id="uncertainty-against-distance-from-the-data">Uncertainty Against Distance from the Data</h2>
+<p>The reason is the formula for motion at a constant speed, $x = x_0 + v\,t$. Each rerun fits a
+slightly different starting position $x_0$ and a slightly different speed $v$. Near the frames the
+position is held by the frames themselves, so the reruns agree there. Away from the frames the
+speed carries the ball, and a rerun whose speed is off by $\delta v$ puts the ball $\delta v\,t$
+off after a time $t$. On the short record the reruns' speeds along the shot span 0.44&nbsp;m/s (the
+middle 90% of them run from 6.21 to 6.65&nbsp;m/s). A tenth of a second after the last frame is
+0.38&nbsp;s, which is 0.22&nbsp;s past the middle of the frames, and $0.44 \times 0.22 = 0.10$&nbsp;m.
+At the crossing, 1.04&nbsp;s past the middle, it is $0.44 \times 1.04 = 0.46$&nbsp;m. Those are the
+spreads above. The time is counted from the middle of the frames because the fitted lines pivot
+there. A line fitted by least squares balances the frames on either side of their middle, so
+tilting it moves it least at the middle (the optional section at the end gives the formula).</p>
 
-<p>A real tracked three-point attempt. A parabola is fitted to the first few frames after release
-and carried out to the plane of the hoop, and the frames are then resampled 240 times within the
-tracker&rsquo;s own measured noise, 3.07&nbsp;cm vertical and 2.84&nbsp;cm horizontal, and
-refitted. The noise, the model form and the event predicted are all held fixed, so the only
-thing that changes down the table is how far the fit has to reach.</p>
+<p>Height behaves the same way with gravity held at 9.81&nbsp;m/s&sup2;. The fit leaves only the
+starting height and the starting climb free, and the climb (the vertical speed) has its own
+spread, 0.46&nbsp;m/s on the short record. The point where the ball comes down spreads more than
+the position along the shot at a fixed moment (70&nbsp;cm against 46&nbsp;cm on the short record),
+since a rerun that is high at the crossing time reaches rim height later and farther along. The
+height's spread and the spread along the shot add together in the crossing.</p>
 
 <cg-demo case="extrap"></cg-demo>
-<div class="source measured"><span class="tag">Measured</span><span>Eight three-point arcs, drawn from a curated, outcome-balanced set of 1,016 shots from 508 games. SportVU optical tracking, 2015&ndash;16 NBA season, 25&nbsp;Hz, via <a href="https://github.com/linouk23/NBA-Player-Movements" target="_blank" rel="noopener">linouk23/NBA-Player-Movements</a>, with play-by-play joined from <a href="https://github.com/shufinskiy/nba_data" target="_blank" rel="noopener">shufinskiy/nba_data</a>. The selection, windowing and unit conversion are this course&rsquo;s own.</span></div>
+
+<p>The demo shows shot 1144 cut at any number of frames from 4 to 22. In the lower panel the
+spread is narrowest in the middle of the shaded frames and grows in a straight line after them.
+Moving the slider up both lowers that line and moves the crossing closer.</p>
+
+<h2 id="why-the-speed-is-uncertain">Speed Spread From 0.24 and 0.56 Seconds of Frames</h2>
+
+<p>The fitted speed is the slope of a line through the frames, each frame is off by a few
+centimeters, and the end frames have the most say in the slope. The short record's frames span
+0.24&nbsp;s. If the noise pushes the first frame 3&nbsp;cm one way and the last frame 3&nbsp;cm the
+other, a line through those two frames tilts by $6\text{ cm} / 0.24\text{ s}$, which is
+0.25&nbsp;m/s. Over the 0.56&nbsp;s of the long record the same two errors tilt it by only
+0.11&nbsp;m/s, and the frames in between average more of the noise away. This is one particular
+push, so it does not match the reruns' spread, which comes from every frame's error at once. It
+shows why a longer record gives the slope a longer baseline (much as a long ruler is less sensitive
+to an error at either end than a short one).</p>
 
 <table class="data">
-  <tr><th class="num">frames fitted</th><th class="num">flight seen</th>
-      <th class="num">extrapolation factor</th>
-      <th class="num">90% <dfn data-g="confidence-level">interval</dfn> half-width</th>
-      <th class="num">against the shortest</th></tr>
-  <tr><td class="num">6</td><td class="num">0.20 s</td><td class="num">5.2×</td><td class="num">±2382 cm</td><td class="num">1.00</td></tr>
-  <tr><td class="num">8</td><td class="num">0.28 s</td><td class="num">3.7×</td><td class="num">±430 cm</td><td class="num">0.181</td></tr>
-  <tr><td class="num">10</td><td class="num">0.36 s</td><td class="num">2.9×</td><td class="num">±98 cm</td><td class="num">0.041</td></tr>
-  <tr><td class="num">12</td><td class="num">0.44 s</td><td class="num">2.4×</td><td class="num">±26 cm</td><td class="num">0.011</td></tr>
-  <tr><td class="num">14</td><td class="num">0.52 s</td><td class="num">2.0×</td><td class="num">±28 cm</td><td class="num">0.012</td></tr>
-  <tr><td class="num">16</td><td class="num">0.60 s</td><td class="num">1.7×</td><td class="num">±12 cm</td><td class="num">0.005</td></tr>
-  <tr><td class="num">18</td><td class="num">0.68 s</td><td class="num">1.5×</td><td class="num">±5 cm</td><td class="num">0.002</td></tr>
+  <tr><th>record length</th><th class="num">frames fitted</th><th class="num">time spanned</th>
+      <th class="num">speeds along the shot, middle 90%</th><th class="num">width of that range</th></tr>
+  <tr><td>short</td><td class="num">7</td><td class="num">0.24 s</td><td class="num">6.21 to 6.65 m/s</td><td class="num">0.44 m/s</td></tr>
+  <tr><td>medium</td><td class="num">11</td><td class="num">0.40 s</td><td class="num">6.24 to 6.46 m/s</td><td class="num">0.22 m/s</td></tr>
+  <tr><td>long</td><td class="num">15</td><td class="num">0.56 s</td><td class="num">6.25 to 6.40 m/s</td><td class="num">0.14 m/s</td></tr>
 </table>
 
-<p>The <dfn data-g="resampling">resampled</dfn> interval narrows by a factor of about
-<strong>480</strong> across the table. Since the noise, the model form and the event predicted were
-all held fixed, the reach is the whole of the difference.</p>
+<p>Four more frames halve the speed's spread, and four more after that cut it by about a third.
+The span grows by the same 0.16&nbsp;s each time, but it grows by a smaller fraction of itself, so
+the second four frames buy less.</p>
 
-<p>At 5.2&times; extrapolation (the top row) the interval runs from 38&nbsp;cm to 48&nbsp;m. The
-hoop is 45&nbsp;cm across, so the prediction runs from a near miss to the ball leaving the
-building. Six frames is a fifth of a second of flight, and that is too little to locate the
-crossing usefully.</p>
+<h2 id="three-record-lengths">90% Intervals From 7, 11 and 15 Frames of Shot 1144</h2>
 
-<p>These intervals have two features that are easy to smooth over. They are
-<strong>strongly skewed</strong>, the upper tail runs far further than the lower, which is why
-the dataset is scored on median error and not on mean. At short spans the whole interval can also
-sit <em>above</em> the unperturbed estimate, because the reported quantity is a distance from
-the hoop center. When the estimate lies near the hoop center, noise in almost any direction increases
-the distance, so the resampled distribution is pushed away from zero and is not centered on the
-estimate. An interval written as a symmetric
-&plusmn; hides both.</p>
-
-<h2 id="three-record-lengths">Three Record Lengths on One Shot</h2>
-
-<p>The tracker's short, medium and long records hold the same shots cut off at three lengths. In
-the example pack they are 26, 30 and 34 frames long, and the flight in them runs to about 7, 11 and
-15 frames after release. The demo can be set to those three counts. The table gives the 90%
-interval at each on the well-behaved shot, with gravity fitted (as in the demo) and with gravity
-held at 9.81&nbsp;m/s&sup2; (measured separately, with the same 240 resamples).</p>
+<p>This is the extra problem's calculation on one shot. Shot 1144 is a whole arc in the example
+pack's training file, cut to 7, 11 and 15 frames after the last push, which are the typical lengths
+of the pack's short, medium and long records. Each cut is fitted the way assignment&nbsp;8's
+example program fits (lines across the floor, a parabola in height with gravity held at
+9.81&nbsp;m/s&sup2;) and resampled 1000 times. The crossing is split as that program splits it, into
+how far past the hoop center the ball comes down (along the line from the first fitted frame to
+the hoop, negative for short) and how far to the right of that line. The first fitted frame is the
+same in all three cuts, so the two directions are too. The noise, the model and the event
+predicted are held fixed, so only the number of frames changes down the table.</p>
 
 <table class="data">
-  <tr><th class="num">frames of flight</th><th class="num">flight seen</th>
-      <th class="num">90% interval, gravity fitted</th><th class="num">90% interval, gravity held</th></tr>
-  <tr><td class="num">7</td><td class="num">0.24 s</td><td class="num">[24, 1366] cm</td><td class="num">[8, 56] cm</td></tr>
-  <tr><td class="num">11</td><td class="num">0.40 s</td><td class="num">[24, 113] cm</td><td class="num">[21, 42] cm</td></tr>
-  <tr><td class="num">15</td><td class="num">0.56 s</td><td class="num">[28, 66] cm</td><td class="num">[27, 37] cm</td></tr>
+  <tr><th>record length</th><th class="num">time of last frame</th><th class="num">predicted crossing time</th>
+      <th class="num">time from middle of frames to crossing</th><th class="num">fit's crossing, past the center</th>
+      <th class="num">90% interval, past the center</th><th class="num">width past the center</th>
+      <th class="num">90% interval, right of the line</th><th class="num">width right of the line</th></tr>
+  <tr><td>short, 7 frames</td><td class="num">0.28 s</td><td class="num">1.20 s</td><td class="num">1.04 s</td><td class="num">60 cm</td>
+      <td class="num">26 to 96 cm</td><td class="num">70 cm</td><td class="num">&minus;50 to &minus;3 cm</td><td class="num">47 cm</td></tr>
+  <tr><td>medium, 11 frames</td><td class="num">0.44 s</td><td class="num">1.18 s</td><td class="num">0.94 s</td><td class="num">38 cm</td>
+      <td class="num">21 to 55 cm</td><td class="num">34 cm</td><td class="num">&minus;23 to &minus;1 cm</td><td class="num">22 cm</td></tr>
+  <tr><td>long, 15 frames</td><td class="num">0.60 s</td><td class="num">1.17 s</td><td class="num">0.85 s</td><td class="num">28 cm</td>
+      <td class="num">19 to 38 cm</td><td class="num">19 cm</td><td class="num">&minus;11 to 1 cm</td><td class="num">12 cm</td></tr>
 </table>
 
-<p>With gravity fitted the width of the interval falls by a factor of 15 over the first four extra frames and
-by 2.4 over the next four, which is about a factor of 2.0 a frame and then 1.2 a frame. With
-gravity held it falls by 2.3 and then 2.0, about 1.2 a frame both times. As a result a single
-factor per frame describes the gravity-held fit on this shot reasonably well, and it does not
-describe the gravity-fitted one, where the first few extra frames buy most of the narrowing. This is
-one shot, and the factors on another shot will likely differ (the demo's harder shot is one to
-try).</p>
+<p>Times are after release. A different set of 1000 draws moves each width by a few percent. The
+interval along the shot narrows from 70 to 34&nbsp;cm over the first four extra frames and from 34
+to 19&nbsp;cm over the next four, a factor of 0.48 and then 0.56 (from the unrounded widths). Each
+frame cuts the width by a share of what is left, so the factor for one frame is the number that,
+multiplied by itself four times, gives the factor for four. That is the fourth root,
+$0.48^{1/4} = 0.83$ and $0.56^{1/4} = 0.86$. Each frame from 7 to 11 narrows the interval by about
+a sixth, and each frame from 11 to 15 by about a seventh. The interval right of the line narrows by
+about the same factors.</p>
 
-<h2 id="fixing-the-curvature-the-physics-knows">Practice for Extrapolation</h2>
+<p>The two reasons from above account for these factors. From 7 to 11 frames the speed's spread
+halves (0.44 to 0.22&nbsp;m/s) and the time to the crossing shrinks by a tenth (1.04 to
+0.94&nbsp;s), and $0.50 \times 0.90 = 0.45$, close to the 0.48 measured. From 11 to 15 the speed's
+spread falls to about two thirds (0.66 from the unrounded values) and the time again by a tenth,
+and $0.66 \times 0.90 = 0.59$ against 0.56 measured. Thus most of the narrowing comes from the
+better speed, and the shorter reach adds about a tenth for every four frames.</p>
 
-<ol class="plain">
-  <li><strong>State the range the model is trusted over.</strong> A fitted model is reported with
-  the range of its data, and using it outside that range is a separate decision that someone has
-  to
-  take deliberately.</li>
-  <li><strong>Extend the data, not the model.</strong> Two more frames covering the region
-  of
-  interest is usually worth more than an improvement to the fit. This is usually cheaper than it
-  sounds.</li>
-  <li><strong>Never extrapolate with a high-degree model.</strong> Week 6's degree-10 interpolant
-  swings wildly inside the data. Outside it, the leading term dominates and the curve leaves the
-  plot. A low-degree model extrapolates badly, and a high-degree one uselessly.</li>
-  <li><strong>Quote the interval, not the value.</strong> An extrapolated point estimate is the
-  part
-  of the result that carries the least information about how far it can be trusted.</li>
-</ol>
+<p>The returns keep falling past the long record. On this shot the interval along the shot is
+185&nbsp;cm wide at 4 frames, 92&nbsp;cm at 6, 47&nbsp;cm at 9, 25&nbsp;cm at 13 and 12&nbsp;cm at
+19. Each halving takes more frames than the one before (2, 3, 4 and then 6 frames), so the "four
+frames halve it" of the records holds only near 7 to 15 frames. The demo shows every count
+between. The factors on another shot will likely differ somewhat, since they depend on how far
+the crossing is from the frames.</p>
 
-<div class="aside">
-  <span class="label">A curvature fixed by physics</span>
-  <p>The fit above has three free parameters, though the physics fixes one of them. The curvature is
-$-g/2$, and $g$ is known to far better than the fit can measure it from ten frames.</p>
-  <p>Imposing that removes the $\delta c\,t^2$ term, which is the one that grows fastest.
-Fitting only the release height and speed, with the curvature fixed, gives a much tighter
-extrapolation from the same ten frames (on the well-behaved shot, a 90% interval of 15 to
-43&nbsp;cm against 25 to 221&nbsp;cm), because the model has been told something the data did
-not have to supply. That is generally the best available move, and it is only available when the
-form came from physics and not from convenience.</p>
-</div>
+<p>On the 12 shots of a test pack the records' lengths vary by a frame or two, so one way to
+report it is shot by shot. For each shot, fit all three records from the same first frame (the
+frame after the last push), take each interval's width, and divide the long record's width by the
+short record's. That is the factor for the frames between them, and its root by that number of
+frames is the factor per frame. The median of the 12 is a fair summary, with the range beside
+it.</p>
+
+<p>For the call itself, a ball whose center comes down within 10.9&nbsp;cm of the hoop center goes
+in clean, and one farther than 34.8&nbsp;cm out misses the rim (the hoop's inner radius minus and
+plus the ball's radius, from the header). The short record's interval along the shot runs from 26
+to 96&nbsp;cm, which covers the rim and a clear miss long. The long record's 19 to 38&nbsp;cm still
+covers the rim and the edge of a miss. On the interval alone, the long record says the ball comes
+down long, probably on the rim.</p>
+
+<h2 id="the-interval-misses-the-ball">Drag and the Intervals That Miss Shot 1144</h2>
+
+<p>The whole arc shows where the ball actually came down, 1.18&nbsp;s after release, 5&nbsp;cm past
+the hoop center and 3&nbsp;cm to the left, so it went in. All three intervals along the shot lie
+past that point, the short record's by 21&nbsp;cm and the long record's by 14&nbsp;cm. The interval
+spreads only what the reruns varied, which is the tracking noise, and the parabola leaves out
+drag. Drag slows the ball across the floor through the whole flight, so the parabola likely
+carries it too far.</p>
+
+<p>Starting from each fit's state (its position and velocity) in the middle of its frames and
+stepping the flight with drag, as in <a href="from-a-rate-to-a-trajectory.html">the week 9
+notes</a> (an acceleration of $k v^2$ against the motion, with $k$ = 0.016 per meter), puts the
+crossing 18, 8 and 6&nbsp;cm past the hoop center on the short, medium and long records. On the
+medium and long records that is within a few centimeters of where the ball came down, measured
+past the center. (Across, the medium record's stepped crossing is still about 9&nbsp;cm left of
+the ball.)</p>
+
+<p>The fit's own crossing is 60, 38 and 28&nbsp;cm past the center, so the parabola is off by 55,
+33 and 23&nbsp;cm (part of the short record's 55&nbsp;cm is that record's own noise, since stepping
+it with drag still leaves 18&nbsp;cm). That error shrinks as the frames come in, but the interval
+narrows faster, from a half-width of 35&nbsp;cm to 17 and then 9&nbsp;cm. As a result the long
+record's interval misses the ball by more than its own half-width, where the short record's
+interval missed by less. On the long record the half-width is 9&nbsp;cm and the parabola is off by
+23&nbsp;cm. <a href="coverage.html">The coverage page</a> counts how often this happens over many
+shots.</p>
+
+<h2 id="fixing-the-curvature-the-physics-knows">Fitting Gravity From the Frames</h2>
+
+<p>Assignment&nbsp;8's program holds gravity at 9.81&nbsp;m/s&sup2;. If gravity is fitted from
+the frames instead, the height fit has a third free number, the curvature $c = -g/2$, and its error
+grows faster than the others. With time $t$ counted from the middle of the frames, a fitted height
+$z = a + b\,t + c\,t^2$ whose numbers are off by $\delta a$, $\delta b$ and $\delta c$ is off by</p>
+
+$$\delta z \;\approx\; \delta a \;+\; \delta b\, t \;+\; \delta c\, t^2 .$$
+
+<p>The first term stays the same size, the second grows with $t$ and the third with $t^2$. The
+curvature is also likely the number a few frames pin down worst. On the short record the reruns'
+fitted gravity runs from 4.0 to 17.8&nbsp;m/s&sup2; (the middle 90%), and half of that error is
+then multiplied by about a second squared.</p>
+
+<table class="data">
+  <tr><th>record length</th><th class="num">90% interval past the center, gravity fitted</th><th class="num">width, gravity fitted</th>
+      <th class="num">width, gravity held</th></tr>
+  <tr><td>short, 7 frames</td><td class="num">&minus;208 to 933 cm</td><td class="num">11.4 m</td><td class="num">70 cm</td></tr>
+  <tr><td>medium, 11 frames</td><td class="num">&minus;94 to 65 cm</td><td class="num">159 cm</td><td class="num">34 cm</td></tr>
+  <tr><td>long, 15 frames</td><td class="num">&minus;32 to 35 cm</td><td class="num">67 cm</td><td class="num">19 cm</td></tr>
+</table>
+
+<p>On the short record 1 of these 1000 reruns with gravity fitted curves the wrong way and never
+comes back down to rim height, and the interval is read off the other 999 (another set of draws
+usually gives a few such reruns). Holding gravity at 9.81 removes the $\delta c\,t^2$ term, which
+is why the held intervals are so much narrower. Holding gravity fixed is possible here because the
+model's form came from physics, and gravity is known better than seven frames can measure it. (With
+gravity fitted, the curvature also takes up part of what drag does to the height, which is likely
+why these wide intervals contain the tracked crossing. The coverage page weighs that trade over many
+shots.)</p>
+
+<h2 id="the-speed-spread-as-a-formula">The Speed's Spread as a Formula</h2>
+
+<p>This section is optional. It gives the speed's spread as a formula, which predicts the factors
+above without rerunning anything. Nothing earlier on the page depends on it.</p>
+
+<p>For a straight line fitted by least squares to $n$ points with the same noise $\sigma$ (a
+standard deviation), the fitted slope has a standard deviation of</p>
+
+$$\sigma_v \;=\; \frac{\sigma}{\sqrt{\sum_i (t_i - \bar t)^2}} \;=\; \frac{\sigma}{\Delta t}\sqrt{\frac{12}{n(n^2-1)}} ,$$
+
+<p>where $\bar t$ is the middle (the mean) of the times and the second form is for frames
+$\Delta t$ apart. For the short record, $\sigma$ = 2.84&nbsp;cm, $\Delta t$ = 0.04&nbsp;s and $n$ = 7
+give 0.134&nbsp;m/s. For noise that follows the normal distribution, the middle 90% spans 3.29
+standard deviations, so the spread is 0.44&nbsp;m/s, as the reruns found. The formula falls roughly
+as $n^{-3/2}$, which is the halving and then the cut to about two thirds in the table of speeds. The
+fitted position at $\bar t$ has a standard deviation of $\sigma/\sqrt{n}$ (1.07&nbsp;cm, a 90% spread
+of 3.5&nbsp;cm), and its error is independent of the slope's, which is why the lines pivot about
+the middle.</p>
+
+<p>Multiplying the speed's spread by the time from $\bar t$ to the crossing predicts the factor for
+each frame waited. Going from $n$ to $n+1$ frames the speed's spread falls by about
+$(n/(n+1))^{3/2}$ and the time by between 2 and 3%, which gives 0.80 at 7 frames, 0.85 at 11 and
+about 0.89 at 15. Averaged from 7 to 11 frames that is 0.82 a frame, and from 11 to 15 it is 0.87,
+against the 0.83 and 0.86 the reruns gave. The formula covers the position at a fixed time. The
+crossing adds the height's spread through the crossing time, and resampling takes care of that
+without any further algebra.</p>
 
 <div class="check">
   <span class="label">Check</span>
   <ol>
-    <li>Doubling the distance extrapolated. By what factor does the contribution of a curvature
-    error grow, and of a slope error?
-    <details class="ans"><summary><span>Answer</span></summary><div class="body"><p><strong>Slope error: &times;2. Curvature error: &times;4.</strong> A slope error
-<em>&delta;b</em> displaces the prediction by <em>&delta;b&thinsp;&middot; d</em>, linear in the
-distance extrapolated, while a curvature error <em>&delta;c</em> displaces it by
-<em>&delta;c&thinsp;&middot;&thinsp;d</em>&sup2;. That is why the fitted gravity matters so much
-on a short window. Curvature is usually the hardest parameter to determine from a few points,
-being the highest-order term, so it is the one the noise attacks first and the one whose error
-is squared on the way out. It also says what to do about it, since seeing more of the arc both
-determines the curvature better and shortens the distance its error is multiplied over.</p></div></details></li>
-    <li>Your interval at 2.9× extrapolation is ±98 cm and you need ±10 cm. Give two ways to get
-    there and say which you would try first.
-    <details class="ans"><summary><span>Answer</span></summary><div class="body"><p><strong>Fit more frames</strong>, which shortens the extrapolation. <strong>Reduce the tracking
-noise</strong>, which shrinks everything proportionally.</p>
-     <p>Try the first, since the difference is large. The table on this page goes from &plusmn;98&nbsp;cm at ten
-frames to &plusmn;12&nbsp;cm at sixteen, a factor of eight, for six more frames and no new
-equipment. Getting the same factor from the noise would need a tracker eight times more accurate
-than 3&nbsp;cm, which is a procurement problem and not an analysis one. The reason the first
-lever is so much stronger is the previous question. The interval is dominated by curvature error
-multiplied by distance squared, and adding frames improves both factors at once. The catch is
-that the frames may not be yours to spend. If the task is to predict from the first ten frames,
-then ten is the problem, and the honest response is the wide interval and not a narrow one
-obtained by ignoring it.</p></div></details></li>
-    <li>The last row still has a ±5 cm interval even though the fit sees three times as
-    many
-    frames as the first. What sets that floor, and what would you have to change to get below it?
-    <details class="ans"><summary><span>Answer</span></summary><div class="body"><p>The floor is set by <strong>the extrapolation that remains</strong>. Even at eighteen frames the
-fit stops about 0.35&nbsp;s before the ball reaches the hoop, so the tracker's 3&nbsp;cm of
-per-frame noise is still being propagated through a lever that is shorter than before but still
-long. Underneath that sits the noise itself, which no amount of fitting removes.</p>
-     <p>To get below it you have to change the problem and not the arithmetic. <strong>See frames closer
-to the crossing</strong>, so there is less to extrapolate. <strong>Reduce the per-frame
-noise.</strong> Or <strong>add information the fit does not have</strong>, as in a known release
-height, a drag coefficient measured elsewhere, a physical constraint that removes a free
-parameter and with it the uncertainty that parameter carried. The last of these is the general
-rule. Each free parameter has to be estimated from data, so pinning one down from physics removes the
-uncertainty it would have carried.</p></div></details></li>
-    <li>At six frames the 5th percentile of the resamples lies above the unperturbed estimate.
-    Explain
-    how that can happen, and say what it implies about reporting this quantity as a value ± a
-    half-width.
-    <details class="ans"><summary><span>Answer</span></summary><div class="body"><p>The reported quantity is a <strong>distance</strong>, so it is non-negative, and the unperturbed
-prediction happens to land close to the hoop center. Perturbing the frames moves the predicted
-crossing point in some direction on the floor, and almost <em>any</em> direction takes it further
-from a point it was already near. As a result almost every draw comes out larger than the unperturbed
-value, and the 5th percentile of the draws can sit above it. The distribution is not centered on
-the estimate, and it is not a matter of having taken too few draws. Taking more sharpens the
-same displaced shape. For this reason a value &plusmn; a half-width is <strong>the wrong form for this
-quantity</strong>. It asserts a centering that does not hold and a symmetry that does not hold,
-and at short windows it produces intervals that do not contain their own point estimate, which
-can look like an arithmetic mistake, though it is not one.</p>
-     <p>Report percentiles. If the underlying two-dimensional crossing point is what matters, report
-a region in the plane, where the distribution <em>is</em> roughly centered and the awkwardness
-disappears. It was introduced by summarizing a position as one non-negative number.</p></div></details></li>
+    <li>A prediction is made twice as far past the middle of the frames. By what factor does a
+    speed error's contribution grow, and by what factor does a curvature error's?
+    <details class="ans"><summary><span>Answer</span></summary><div class="body"><p><strong>The
+    speed error's contribution doubles, and the curvature error's grows by four.</strong> A speed
+    error $\delta v$ moves the prediction by $\delta v\,t$, and a curvature error $\delta c$ moves
+    it by $\delta c\,t^2$. This is why fitting gravity from seven frames gives an interval 11&nbsp;m
+    wide on shot 1144 where holding it gives 70&nbsp;cm.</p></div></details></li>
+    <li>On the short record of shot 1144 the reruns' speeds along the shot span 0.44&nbsp;m/s.
+    Estimate how far apart they put the ball along the shot 0.78&nbsp;s after release, and say why
+    the interval on the crossing (70&nbsp;cm) is wider than the same estimate at the crossing
+    time.
+    <details class="ans"><summary><span>Answer</span></summary><div class="body"><p><strong>About
+    27&nbsp;cm.</strong> The middle of the frames is at 0.16&nbsp;s, so 0.78&nbsp;s is 0.62&nbsp;s
+    past it, and $0.44 \times 0.62 = 0.27$&nbsp;m. The demo reads 27&nbsp;cm at that moment. At the
+    crossing time the same estimate is $0.44 \times 1.04 = 0.46$&nbsp;m. The crossing is wider
+    because the height spreads too. A rerun that is high at that moment reaches rim height later,
+    and it travels farther along the shot in the extra time.</p></div></details></li>
+    <li>Bob wants the interval along the shot no wider than 10&nbsp;cm. About how many frames
+    after release does that take on shot 1144, and how much time does it leave before the ball
+    comes down?
+    <details class="ans"><summary><span>Answer</span></summary><div class="body"><p><strong>About
+    21 or 22 frames, which leaves about 0.3&nbsp;s.</strong> The demo gives a width of 10&nbsp;cm at
+    21 frames and 9&nbsp;cm at 22. Twenty-two frames end 0.88&nbsp;s after release, and the ball comes
+    down at about 1.17&nbsp;s. However, the parabola's crossing at 22 frames is still about
+    11&nbsp;cm past where the ball came down, more than twice the interval's half-width of about
+    5&nbsp;cm, so the interval would probably still miss the ball. An interval that contains where
+    shot 1144 came down likely needs drag in the model as well as more frames.</p></div></details></li>
+    <li>From the short record to the long one, the parabola's error on shot 1144 falls from
+    55&nbsp;cm to 23&nbsp;cm and the interval's half-width from 35&nbsp;cm to 9&nbsp;cm. What does
+    this say about the long record's interval?
+    <details class="ans"><summary><span>Answer</span></summary><div class="body"><p><strong>It
+    misses the ball by more than its own half-width.</strong> The parabola's error falls to about
+    four tenths of itself over the eight frames, and the half-width falls to about a quarter. The
+    short record's interval misses the ball by 21&nbsp;cm with a half-width of 35&nbsp;cm, and the
+    long record's misses by 14&nbsp;cm with a half-width of 9&nbsp;cm. Since the interval describes
+    only the tracking noise, it is likely to be too narrow whenever the model leaves out something
+    that matters at the reach being predicted.</p></div></details></li>
   </ol>
 </div>
 
@@ -1095,9 +1197,9 @@ page is listed here.</p>
 
 <dl class="glossary"></dl>
 
-<p class="deeper">Go deeper: <a href="workbench.html?tool=spread">the workbench</a>. perturb a
-record many times and watch the distribution of whatever you report from it. This is where an
-interval comes from when no formula gives one.</p>
+<p class="deeper">Go deeper: <a href="workbench.html?tool=spread">the workbench</a>. Perturb a
+record many times and watch the distribution of whatever you report from it. Resampling gives an
+interval even when no formula for one is known.</p>
 
   </main>
 
@@ -1114,11 +1216,11 @@ interval comes from when no formula gives one.</p>
   </script>
   
 
-  <script type="module" src="js/bundle/extrapolation-amplifies.js?v=20261113083220"></script>
+  <script type="module" src="js/bundle/extrapolation-amplifies.js?v=20261127134427"></script>
   
 
   <footer class="site-footer">
-    <span>Computational Physical Modeling · Climbing Giants · This page co-authored with Claude.<br>Except where noted, licensed under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a>.<br>Last modified <time datetime="2026-11-09">November 9, 2026</time>.</span>
+    <span>Computational Physical Modeling · Climbing Giants · This page co-authored with Claude.<br>Except where noted, licensed under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a>.<br>Last modified <time datetime="2026-11-25">November 25, 2026</time>.</span>
     <button type="button" class="report-btn" id="report-open-footer">Report a problem ✉</button>
   </footer>
   <dialog class="report-modal" id="report-modal" aria-labelledby="report-modal-title">

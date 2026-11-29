@@ -1298,23 +1298,19 @@ setTimeout(() => {
    demo module (shot, line, STEPPERS), so the deck and the page step alike.
    lec26-problem: the fit frames, the state at frame 15, and frame 34 to find.
    lec26-drag: the shot with and without drag, flown together (animated).
-   lec26-halve: Euler's step halved from 40 ms until the move is under 3 mm,
-   each run fading as the next draws (animated).
-   lec26-ends: the end of the flight zoomed in, each run's samples and end,
-   the move between ends (animated).
+   lec26-study: Euler's step halved from 40 ms until the move is under 3 mm,
+   the whole flight above and its end zoomed in below (animated).
    lec26-left: the moves still to come, closing on the path (animated).
-   lec26-evals / lec26-evals3: evaluations in each study, run by run (animated).
    lec26-euler1 / lec26-heun1 / lec26-rk41: one 40 ms step from frame 15
-   (the last two animated).
-   lec26-halving: all three steppers' moves on halving (animated).
-   lec26-cost: evaluations each study needs against the precision asked for
-   (animated).
+   (the last two animated; RK4's with its steps listed beside it).
+   lec26-cost: evaluations each study needs against the precision asked for,
+   swept from coarse to fine with holds at 3 mm and the crossover (animated).
    lec26-answer: the stepped flight, the tracked frames and frame 34.
    Hosts are found by data-fig. An animation plays when its slide comes on and
    has a Replay button, as lecture 23's sweep does. */
 (() => {
-  const FIGS = ['lec26-problem', 'lec26-drag', 'lec26-halve', 'lec26-ends', 'lec26-left', 'lec26-evals',
-                'lec26-evals3', 'lec26-euler1', 'lec26-heun1', 'lec26-rk41', 'lec26-halving', 'lec26-cost',
+  const FIGS = ['lec26-problem', 'lec26-drag', 'lec26-study', 'lec26-left',
+                'lec26-euler1', 'lec26-heun1', 'lec26-rk41', 'lec26-cost',
                 'lec26-answer'];
   const hosts = f => document.querySelectorAll('[data-fig="' + f + '"] .fig-body');
   const any = (...fs) => fs.some(f => hosts(f).length);
@@ -1473,62 +1469,18 @@ setTimeout(() => {
       animate(host, N / 2, draw, 45);
     });
 
-    /* lec26-halve: Euler from one step a frame, the step halved until a
-       halving moves the answer at 0.96 s less than 3 mm. Each run draws in,
-       and the run before it fades to half opacity while it does and stays. */
-    hosts('lec26-halve').forEach(host => {
-      const path = states('rk4', 0.005, 8 * FR);
-      const z = run => run.ss.map(s => s[2]);
-      const runs = [], moves = [null];
-      for (let k = 0; ; k++) {
-        runs.push(states('euler', 0.04 / 2 ** k, FR * 2 ** k));
-        if (k) moves.push(dist(runs[k].end, runs[k - 1].end));
-        if (k && moves[k] < TOL) break;
-      }
-      const K = runs.length;
-      const stepMs = k => +(40 / 2 ** k).toFixed(3) + ' ms';
-      const line = k => stepMs(k) + ' (' + fmtN(FR * 2 ** k) + ' steps)' +
-        (k ? ': moved ' + (moves[k] * 1000).toFixed(1) + ' mm' : '') + (k === K - 1 ? ', stop' : '');
-      /* the list of runs sits in two columns under the curves */
-      const ROW = 0.105, rowAt = q => q < 3 ? {x: 0.17, y: 3.86 - (q + 1) * ROW} : {x: 0.64, y: 3.86 - (q - 3) * ROW};
-      const xr = [0.14, 1.13], yr = [3.3, 4.95], tEnd = T0 + SPAN;
-      const B = 26, D = 18;   /* ticks a run, of which D draw it in */
-      const draw = i => {
-        const k = Math.min(K - 1, Math.floor(i / B)), j = i - k * B, f = i >= K * B ? 1 : clamp(j / D);
-        const run = runs[k], n = Math.round(f * (run.ts.length - 1)), done = f === 1;
-        const curves = [{x: path.ts, y: z(path), cls: 'ghost'}];
-        for (let q = 0; q < k; q++)
-          curves.push({x: runs[q].ts, y: z(runs[q]), cls: q === k - 1 ? 'alt fading' : 'alt faded'});
-        curves.push({x: run.ts.slice(0, n + 1), y: z(run).slice(0, n + 1), cls: 'alt'});
-        host.textContent = '';
-        const svg = diagram(host, {w: 440, h: 220, xRange: xr, yRange: yr,
-          alt: 'Height against time after release for Euler runs from 0.20 s, the step halved from 40 ms each time, with the path behind them. Each run is drawn and then fades to half opacity as the next is drawn. The answer at 0.96 s moves ' + moves.slice(1).map(m => (m * 1000).toFixed(1)).join(', ') + ' mm on the halvings, and the study stops at ' + stepMs(K - 1) + ', ' + fmtN(FR * 2 ** (K - 1)) + ' steps, where the move is under 3 mm.',
-          curves,
-          points: done ? [{x: tEnd, y: run.end[2], r: 4, cls: 'dot'}] : [],
-          notes: [0.2, 0.4, 0.6, 0.8].map(v => ({x: v, y: yr[0], dy: 13, anchor: 'middle', text: v.toFixed(1)})).concat([
-            {x: tEnd, y: yr[0], dy: 13, anchor: 'middle', text: '0.96'},
-            {x: xr[0], y: 4.0, dx: 4, dy: 4, anchor: 'start', text: '4.0'},
-            {x: xr[0], y: 4.5, dx: 4, dy: 4, anchor: 'start', text: '4.5'},
-            {x: xr[1], y: yr[0], dy: -5, anchor: 'end', text: 'time after release (s) →'},
-            {x: xr[0], y: yr[1], dx: 4, dy: 10, anchor: 'start', text: '↑ height (m)'},
-            {x: 0.17, y: 3.86, anchor: 'start', text: 'gray: the path. red: Euler'},
-            ...runs.slice(0, done ? k + 1 : k).map((r, q) => ({...rowAt(q), anchor: 'start',
-              cls: q === k && done ? 'hi' : '', text: line(q)}))])});
-        svg.querySelectorAll('.fading').forEach(e => { e.style.opacity = (1 - 0.5 * f).toFixed(2); });
-        svg.querySelectorAll('.faded').forEach(e => { e.style.opacity = '0.5'; });
-      };
-      animate(host, K * B, draw, 45);
-    });
-
     const runs = {};
-    if (any('lec26-halving', 'lec26-cost'))
+    if (any('lec26-cost'))
       for (const key of ['euler', 'heun', 'rk4']) runs[key] = study(key);
 
-    /* lec26-ends: the last stretch of the flight, zoomed in, side view at
-       equal scale. Each halving's run shows its step samples there and its
-       end at 0.96 s; the gold segment joins it to the run before, which is
-       the move. Earlier runs stay at half opacity, without their samples. */
-    hosts('lec26-ends').forEach(host => {
+    /* lec26-study: Euler's step halved from 40 ms until a halving moves the
+       answer at 0.96 s less than 3 mm. On the left, the whole flight from the
+       side, each run drawing in while the one before fades to half opacity
+       and stays; the box is the window drawn on the right. On the right, that
+       window at equal scale: the current run's steps as circles, each run's end at 0.96 s,
+       and a gold segment for each move. The list counts steps and moves, and
+       at the end the evaluations over every run. */
+    hosts('lec26-study').forEach(host => {
       const runs = [], moves = [null];
       for (let k = 0; ; k++) {
         runs.push(states('euler', 0.04 / 2 ** k, FR * 2 ** k));
@@ -1537,9 +1489,9 @@ setTimeout(() => {
       }
       const K = runs.length, path = states('rk4', 0.0025, 16 * FR), pe = path.end;
       const ax = across(pe), az = pe[2];
-      /* W wide and W * 260 / 440 tall, so a millimeter is the same either way */
-      const W = 0.516, HH = W * 260 / 440;
-      const xr = [ax - 0.33, ax - 0.33 + W], yr = [az + 0.165 - HH, az + 0.165];
+      /* the window: the shape of its 300 by 220 panel */
+      const W = 0.60, HH = W * 220 / 300;
+      const xr = [ax - 0.42, ax - 0.42 + W], yr = [az + 0.165 - HH, az + 0.165];
       const inView = s => { const x = across(s); return x >= xr[0] && x <= xr[1] && s[2] >= yr[0] && s[2] <= yr[1]; };
       /* the samples in view, and the line from where it crosses into view */
       const clip = ss => {
@@ -1555,15 +1507,52 @@ setTimeout(() => {
       const cl = runs.map(r => clip(r.ss));
       const pathIn = clip(path.ss).line;
       const mm = v => (v * 1000).toFixed(1) + ' mm';
-      const B = 24, D = 10;   /* ticks a run, of which D bring its samples in */
+      const total = FR * (2 ** K - 1);
+      const tx = [0.6, 6.6], ty = [3.8, 4.9];
+      const B = 26, D = 18;   /* ticks a run, of which D draw it in */
+      const fadeRuns = (svg, f) => {
+        svg.querySelectorAll('.fading').forEach(e => { e.style.opacity = (1 - 0.5 * f).toFixed(2); });
+        svg.querySelectorAll('.faded').forEach(e => { e.style.opacity = '0.5'; });
+      };
       const draw = i => {
         const k = Math.min(K - 1, Math.floor(i / B)), j = i - k * B, fin = i >= K * B;
-        const f = fin ? 1 : clamp(j / D), done = fin || j >= D + 2;
+        const f = fin ? 1 : clamp(j / D), done = fin || j >= D + 2, last = done && k === K - 1;
+        host.textContent = '';
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;gap:3%;align-items:flex-start';
+        const [left, right] = [0, 1].map(() => {
+          const c = document.createElement('div');
+          c.style.cssText = 'flex:1 1 0;min-width:0';
+          row.appendChild(c);
+          return c;
+        });
+        host.appendChild(row);
+
+        /* left: the whole flight */
+        const top = [{x: path.ss.map(across), y: path.ss.map(s => s[2]), cls: 'ghost'}];
+        for (let q = 0; q < k; q++)
+          top.push({x: runs[q].ss.map(across), y: runs[q].ss.map(s => s[2]), cls: q === k - 1 ? 'alt fading' : 'alt faded'});
+        const n = Math.round(f * (runs[k].ss.length - 1)), cur = runs[k].ss.slice(0, n + 1);
+        top.push({x: cur.map(across), y: cur.map(s => s[2]), cls: 'alt'});
+        const box = [[xr[0], yr[0]], [xr[1], yr[0]], [xr[1], yr[1]], [xr[0], yr[1]]];
+        fadeRuns(diagram(left, {w: 300, h: 220, xRange: tx, yRange: ty,
+          alt: 'Side view of the whole flight from 0.20 s to 0.96 s after release, with the path and each Euler run, the step halved from 40 ms each time. A box marks the end of the flight, drawn zoomed in on the right.',
+          curves: top,
+          leads: box.map((c, q) => ({from: c, to: box[(q + 1) % 4], cls: 'cast'})),
+          notes: [...[2, 4, 6].map(v => ({x: v, y: ty[0], dy: 13, anchor: 'middle', text: String(v)})),
+            {x: tx[0], y: 4.0, dx: 4, dy: 4, anchor: 'start', text: '4.0'},
+            {x: tx[0], y: 4.5, dx: 4, dy: 4, anchor: 'start', text: '4.5'},
+            {x: 2.6, y: 4.15, anchor: 'start', text: 'gray: the path'},
+            {x: 2.6, y: 4.15, dy: 14, anchor: 'start', text: 'red: Euler, step ' + +(40 / 2 ** k).toFixed(3) + ' ms'},
+            {x: tx[1], y: ty[0], dy: -5, anchor: 'end', text: 'across the floor (m) →'},
+            {x: tx[0], y: ty[1], dx: 4, dy: 10, anchor: 'start', text: '↑ height (m)'}]}), f);
+
+        /* right: the box, zoomed in */
         const curves = [{x: pathIn.map(across), y: pathIn.map(s => s[2]), cls: 'ghost'}];
         const points = [], leads = [], notes = [];
         for (let q = 0; q <= k; q++) {
           const L = cl[q].line, ps = q === k ? L.slice(0, Math.max(1, Math.round(f * L.length))) : L;
-          const cls = q < k ? ' faded' : '';
+          const cls = q < k ? (q === k - 1 ? ' fading' : ' faded') : '';
           curves.push({x: ps.map(across), y: ps.map(s => s[2]), cls: 'alt' + cls});
           if (q === k) ps.filter(inView).forEach(s => points.push({x: across(s), y: s[2], r: 1.7, cls: 'miss'}));
           if (q < k || done) points.push({x: across(runs[q].end), y: runs[q].end[2], r: 3.6, cls: 'dot' + cls});
@@ -1574,19 +1563,19 @@ setTimeout(() => {
           notes.push({x: across(e1), y: (e0[2] + e1[2]) / 2, dx: 10, dy: 4, anchor: 'start', cls: 'hi', text: 'moved ' + mm(moves[k])});
         }
         const list = runs.slice(0, done ? k + 1 : k).map((r, q) => ({x: xr[0] + 0.012, y: az + 0.005, dy: 14 * (q + 1),
-          anchor: 'start', cls: q === k && done ? 'hi' : '',
+          anchor: 'start', cls: q === k && done && !last ? 'hi' : '',
           text: fmtN(FR * 2 ** q) + ' steps' + (q ? ', moved ' + mm(moves[q]) : '')}));
-        host.textContent = '';
+        if (last) list.push({x: xr[0] + 0.012, y: az + 0.005, dy: 14 * (K + 1), anchor: 'start', cls: 'hi',
+          text: 'all runs: ' + fmtN(total) + ' evaluations'});
         leads.push({from: [xr[1] - 0.06, yr[0] + 0.012], to: [xr[1] - 0.01, yr[0] + 0.012], cls: 'axis'});
-        const svg = diagram(host, {w: 440, h: 260, xRange: xr, yRange: yr, axes: false,
-          alt: 'The last half meter of the flight before 0.96 s, zoomed in. Each Euler run shows its steps as small circles and its end at 0.96 s as a dot. Halving the step doubles the steps, so the circles get twice as dense, and the end moves half as far each time: ' + moves.slice(1).map(mm).join(', ') + ', closing in on the path.',
+        fadeRuns(diagram(right, {w: 300, h: 220, xRange: xr, yRange: yr, axes: false,
+          alt: 'The end of the flight, zoomed in at equal scale. Each Euler run shows its steps as small circles and its end at 0.96 s as a dot. Halving the step doubles the steps, and the end moves half as far each time: ' + moves.slice(1).map(mm).join(', ') + '. The study stops at ' + fmtN(FR * 2 ** (K - 1)) + ' steps, ' + fmtN(total) + ' evaluations over all the runs.',
           curves, leads, points,
           notes: [...list,
             {x: xr[0] + 0.012, y: az + 0.005, anchor: 'start', text: 'Euler, steps to 0.96 s:'},
-            {x: ax, y: az, dx: 8, dy: 18, anchor: 'start', text: 'the path at 0.96 s'},
+            {x: ax, y: az, dx: 8, dy: 18, anchor: 'start', text: 'the path'},
             {x: xr[1] - 0.035, y: yr[0] + 0.012, dy: -5, anchor: 'middle', text: '50 mm'},
-            ...notes]});
-        svg.querySelectorAll('.faded').forEach(e => { e.style.opacity = '0.5'; });
+            ...notes]}), f);
       };
       animate(host, K * B, draw, 45);
     });
@@ -1626,42 +1615,6 @@ setTimeout(() => {
       animate(host, ns.length - 1, draw, 750);
     });
 
-    /* lec26-evals, lec26-evals3: the evaluations in each study as bars made
-       of one piece a run, added run by run */
-    const evalBars = (host, keys) => {
-      const nr = {euler: 7, heun: 2, rk4: 2};
-      const name = {euler: 'Euler', heun: 'Heun', rk4: 'RK4'}, fillOf = {euler: 'gap', heun: 'tri', rk4: 'pos'};
-      const one = keys.length === 1, rowY = one ? [1] : [2.4, 1.4, 0.4];
-      const total = key => PER[key] * FR * (2 ** nr[key] - 1);
-      const xr = [-400, 2750], yr = [0, one ? 2 : 3.1];
-      const draw = i => {
-        const areas = [], leads = [], notes = [];
-        keys.forEach((key, row) => {
-          const y = rowY[row], k = Math.min(i, nr[key]);
-          let x = 0;
-          for (let j = 0; j < k; j++) {
-            const v = PER[key] * FR * 2 ** j;
-            areas.push({pts: [{x, y: y - 0.3}, {x: x + v, y: y - 0.3}, {x: x + v, y: y + 0.3}, {x, y: y + 0.3}], cls: fillOf[key]});
-            if (j) leads.push({from: [x, y - 0.3], to: [x, y + 0.3], cls: 'cast'});
-            if (one && v >= 152) notes.push({x: x + v / 2, y, dy: 4, anchor: 'middle', text: fmtN(v)});
-            x += v;
-          }
-          notes.push({x: 0, y, dx: -6, dy: 4, anchor: 'end', text: name[key]});
-          if (k) notes.push({x, y, dx: 6, dy: 4, anchor: 'start', cls: k === nr[key] ? 'hi' : '', text: fmtN(x)});
-          if (one && k) notes.push({x: 0, y: y + 0.3, dy: -8, anchor: 'start',
-            text: k + (k === 1 ? ' run, ' + FR + ' steps' : ' runs, ' + FR + ' to ' + fmtN(FR * 2 ** (k - 1)) + ' steps')});
-        });
-        redraw(host, {w: 440, h: one ? 120 : 150, xRange: xr, yRange: yr, axes: false,
-          alt: one
-            ? 'Euler\'s evaluations as one bar made of seven runs, ' + [0, 1, 2, 3, 4, 5, 6].map(j => fmtN(FR * 2 ** j)).join(', ') + ' steps, adding to ' + fmtN(total('euler')) + '.'
-            : 'Evaluations in each study to agree within 3 mm, as bars made of one piece a run: Euler ' + fmtN(total('euler')) + ' from seven runs, Heun ' + fmtN(total('heun')) + ' from two runs at two evaluations a step, RK4 ' + fmtN(total('rk4')) + ' from two runs at four.',
-          areas, leads, notes: [...notes, {x: 0, y: yr[0], dy: 10, anchor: 'start', text: 'evaluations →'},
-            ...[1000, 2000].map(v => ({x: v, y: yr[0], dy: 10, anchor: 'middle', text: fmtN(v)}))]});
-      };
-      animate(host, 7, draw, 550);
-    };
-    hosts('lec26-evals').forEach(host => evalBars(host, ['euler']));
-    hosts('lec26-evals3').forEach(host => evalBars(host, ['euler', 'heun', 'rk4']));
 
     /* one 40 ms step from frame 15: the path, Euler, Heun and RK4's looks */
     const H = 0.04, z0 = s0[2];
@@ -1703,7 +1656,8 @@ setTimeout(() => {
       const vEnd = eu[5], vAvg = (s0[5] + eu[5]) / 2;
       const off = Math.abs(heun[2] - zEnd) * 1000;
       const draw = i => {
-        const fa = clamp(i / 16), fc = clamp((i - 40) / 16), tan = i >= 24, done = i >= 58;
+        /* each step draws, then holds for P ticks (about a second) before the next */
+        const P = 18, fa = clamp(i / 16), tan = i >= 16 + P, fc = clamp((i - 16 - 2 * P) / 16), done = i >= 32 + 3 * P;
         const [ax, az] = along(fa, z0, s0[5]), [cx2, cz2] = along(fc, z0, vAvg);
         redraw(host, {w: 440, h: 210, xRange: oxr, yRange: oyr,
           alt: 'One step of 40 ms from the start. An Euler step estimates the end, where the climb is about ' + vEnd.toFixed(2) + ' m/s. Heun moves the ball at the average of ' + s0[5].toFixed(2) + ' and ' + vEnd.toFixed(2) + ', ' + vAvg.toFixed(2) + ' m/s, and ends at ' + heun[2].toFixed(3) + ' m, ' + ms(eu[2] - heun[2]).toFixed(1) + ' mm below Euler and within ' + off.toFixed(3) + ' mm of the path.',
@@ -1720,9 +1674,13 @@ setTimeout(() => {
             ...(done ? [{x: 40, y: heun[2], dx: 9, dy: 12, anchor: 'start', cls: 'hi', text: 'Heun ' + heun[2].toFixed(3) + ' m,'},
                         {x: 40, y: heun[2], dx: 9, dy: 26, anchor: 'start', cls: 'hi', text: 'on the path'}] : [])]});
       };
-      animate(host, 60, draw, 55);
+      animate(host, 34 + 3 * 18, draw, 55);
     });
 
+    /* lec26-rk41: one 40 ms step of RK4, built look by look, with the steps
+       listed beside it. Each trial move starts from the start of the step;
+       the figure numbers its marks to match the list. Each stage draws, then
+       holds about a second. */
     hosts('lec26-rk41').forEach(host => {
       /* each look's climb rate is the trial state's vertical velocity */
       const q1 = shot(T0, s0);
@@ -1733,64 +1691,65 @@ setTimeout(() => {
       const vw = (s0[5] + 2 * t2[5] + 2 * t3[5] + t4[5]) / 6;
       const rk = STEPPERS.rk4(shot, T0, s0, H);
       const off = Math.abs(rk[2] - zEnd) * 1000;
-      const lbl = [['1. start', 10, -4, 'start'], ['2. middle', -8, -8, 'end'], ['3. middle again', 8, 14, 'start'], ['4. end', -8, -10, 'end']];
+      const c = v => v.toFixed(2).replace('-', '\u2212'), c4 = v => v.toFixed(4);
+      /* each look: the climb (vertical velocity) and vertical acceleration */
+      const acc = [q1[5], q2[5], q3[5], shot(T0 + H, t4)[5]];
+      const look = (s, k) => c4(s[5]) + ' m/s, ' + c(acc[k]) + ' m/s\u00b2';
+      const aw = (acc[0] + 2 * acc[1] + 2 * acc[2] + acc[3]) / 6;
+      const pathClimb = (zEnd - z0) / H;
+      const steps = [
+        'Start: climb ' + c4(s0[5]) + ' m/s, acceleration ' + c(acc[0]) + ' m/s\u00b2.',
+        'Half step from the start with look 1\'s rates. Middle: ' + look(t2, 1) + '.',
+        'Half step from the start with look 2\'s rates. Middle: ' + look(t3, 2) + '.',
+        'Full step from the start with look 3\'s rates. End: ' + look(t4, 3) + '.',
+        'Real 40 ms step from the start: climb (' + c4(s0[5]) + ' + 2\u00d7' + c4(t2[5]) + ' + 2\u00d7' + c4(t3[5]) + ' + ' + c4(t4[5]) + ') \u00f7 6 = ' + c4(vw) + ', acceleration ' + c(aw) + '. The path averages ' + c4(pathClimb) + '.'];
+      host.textContent = '';
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;gap:3%;align-items:center';
+      const fig = document.createElement('div');
+      fig.style.cssText = 'flex:1.3 1 0;min-width:0';
+      const ol = document.createElement('ol');
+      ol.style.cssText = 'flex:1 1 0;min-width:0;margin:0;padding-left:1.4em;font-size:calc(var(--stage-text) * .64);line-height:1.35';
+      const items = steps.map(t => { const li = document.createElement('li'); li.textContent = t; li.style.marginBottom = '.45em'; ol.appendChild(li); return li; });
+      row.append(fig, ol);
+      host.appendChild(row);
+      const lbl = [[8, 14, 'start'], [-8, -8, 'end'], [8, 14, 'start'], [-8, -10, 'end']];
+      const S = 32, GT = 16;   /* ticks a stage; the first GT of a trial stage draw its move */
       const draw = i => {
-        const shown = Math.min(4, i > 0 ? Math.floor(i / 8) + 1 : 0), fr = clamp((i - 36) / 14), done = i >= 52;
+        const st = Math.min(4, Math.floor(i / S)), j = i - st * S, fin = i >= 5 * S;
+        const g = fin ? 1 : clamp(j / GT);
         const leads = [], points = [{x: 0, y: z0, r: 4}], notes = [...oneAxes];
-        looks.slice(0, shown).forEach(([t, s], j) => {
-          if (j) leads.push({from: [0, z0], to: [t, s[2]], cls: 'cast'});
-          leads.push(slope(t, s[2], s[5], 4));
-          points.push({x: t, y: s[2], r: 3.2, cls: 'miss'});
-          notes.push({x: t, y: s[2], dx: lbl[j][1], dy: lbl[j][2], anchor: lbl[j][3], text: lbl[j][0] + ': ' + s[5].toFixed(2) + ' m/s'});
-        });
-        if (fr > 0) { const [x2, z2] = along(fr, z0, vw); leads.push({from: [0, z0], to: [x2, z2], cls: 'trace', over: true}); }
-        if (done) {
-          points.push({x: 40, y: rk[2], r: 4.4, cls: 'dot'});
-          notes.push({x: 40, y: rk[2], dx: 9, dy: 14, anchor: 'start', cls: 'hi', text: 'RK4 moves at the'},
-                     {x: 40, y: rk[2], dx: 9, dy: 28, anchor: 'start', cls: 'hi', text: 'weighted average,'},
-                     {x: 40, y: rk[2], dx: 9, dy: 42, anchor: 'start', cls: 'hi', text: vw.toFixed(2) + ' m/s'});
+        /* stage 0 shows look 1; stage k (1..3) grows trial move k, then look k + 1 */
+        for (let k = 0; k <= Math.min(3, st); k++) {
+          const [t, s] = looks[k], whole = k < st || g === 1;
+          if (k) {
+            const f = k < st ? 1 : g;
+            leads.push({from: [0, z0], to: [f * t, z0 + f * (s[2] - z0)], cls: 'cast'});
+          }
+          if (!k || whole) {
+            leads.push(slope(t, s[2], s[5], 4));
+            points.push({x: t, y: s[2], r: 3.2, cls: 'miss'});
+            notes.push({x: t, y: s[2], dx: lbl[k][0], dy: lbl[k][1], anchor: lbl[k][2], cls: k === st ? 'hi' : '', text: String(k + 1)});
+          }
         }
-        redraw(host, {w: 440, h: 210, xRange: oxr, yRange: oyr,
-          alt: 'One step of 40 ms from the start with RK4\'s four looks: at the start the climb is ' + s0[5].toFixed(2) + ' m/s, at the middle twice ' + t2[5].toFixed(2) + ' and ' + t3[5].toFixed(2) + ', at the end ' + t4[5].toFixed(2) + '. RK4 moves the ball at the weighted average, ' + vw.toFixed(2) + ' m/s, and ends within ' + (off < 1e-6 ? 'a millionth of a millimeter' : off.toExponential(1) + ' mm') + ' of the path.',
+        if (st === 4) {
+          const [x2, z2] = along(g, z0, vw);
+          leads.push({from: [0, z0], to: [x2, z2], cls: 'trace', over: true});
+          if (g === 1) {
+            points.push({x: 40, y: rk[2], r: 4.4, cls: 'dot'});
+            notes.push({x: 40, y: rk[2], dx: 9, dy: 16, anchor: 'start', cls: 'hi', text: '5: RK4, ' + c(vw) + ' m/s'});
+          }
+        }
+        fig.textContent = '';
+        diagram(fig, {w: 320, h: 210, xRange: oxr, yRange: oyr,
+          alt: 'One step of 40 ms from the start with RK4\'s four looks: at the start the climb is ' + c(s0[5]) + ' m/s, at the middle twice ' + t2[5].toFixed(3) + ' and ' + t3[5].toFixed(3) + ', at the end ' + c(t4[5]) + '. RK4 moves the ball at the weighted average, ' + c(vw) + ' m/s, and ends within ' + (off < 1e-6 ? 'a millionth of a millimeter' : off.toExponential(1) + ' mm') + ' of the path.',
           curves: [{x: pt.map(ms), y: pz, cls: 'ghost'}], leads, points, notes});
+        items.forEach((li, k) => {
+          li.style.visibility = k <= st ? 'visible' : 'hidden';
+          li.style.fontWeight = k === st && !fin ? '600' : '400';
+        });
       };
-      animate(host, 54, draw, 90);
-    });
-
-    /* lec26-halving: move on halving against the steps in the finer run,
-       log-log, all three steppers, a halving at a time */
-    hosts('lec26-halving').forEach(host => {
-      const ends = {euler: 7, heun: 5, rk4: 4};
-      const xr = [L10(26), L10(4200)], yr = [-12.5, 0.3];
-      const draw = i => {
-        const lineOf = (m, cls) => {
-          const p = runs[m].slice(0, Math.min(i, ends[m]));
-          return {x: p.map(q => L10(q.steps)), y: p.map(q => L10(q.change)), cls};
-        };
-        const label = (m, txt, dx, dy, anchor = 'start') => {
-          const k = Math.min(i, ends[m]);
-          if (!k) return [];
-          const p = runs[m][k - 1];
-          return [{x: L10(p.steps), y: L10(p.change), dx, dy, anchor, text: txt}];
-        };
-        const firsts = i >= 1 ? [runs.heun[0], runs.rk4[0]] : [];
-        const marks = i >= 6 ? [...firsts, runs.euler[5]] : firsts;
-        const lines = [lineOf('euler', 'alt'), lineOf('heun', 'shared'), lineOf('rk4', 'trace')];
-        redraw(host, {w: 440, h: 210, xRange: xr, yRange: yr,
-          alt: 'How far the position at 0.96 s moves on each halving, against the steps in the finer run, on log scales. Euler\'s move halves each time and first passes under 3 mm at ' + fmtN(runs.euler[5].steps) + ' steps. Heun\'s first move, at ' + runs.heun[0].steps + ' steps, is ' + (runs.heun[0].change * 1000).toFixed(2) + ' mm and falls to a quarter each halving. RK4\'s first move is about a hundred-thousandth of a millimeter and falls to a sixteenth each halving.',
-          curves: lines,
-          leads: [{from: [xr[0], L10(TOL)], to: [xr[1], L10(TOL)], cls: 'level'}],
-          points: [...lines.flatMap(c => c.x.map((x, k) => ({x, y: c.y[k], r: 2.4, cls: 'miss'}))),
-                   ...marks.map(p => ({x: L10(p.steps), y: L10(p.change), r: 4.4, cls: 'dot'}))],
-          notes: [
-            ...[1, 4, 16, 64].map(m => ({x: L10(2 * FR * m), y: yr[0], dy: 13, anchor: 'middle', text: fmtN(2 * FR * m)})),
-            ...[-3, -6, -9, -12].map(e => ({x: xr[0], y: e, dx: 4, dy: 4, anchor: 'start', text: e === -3 ? '1 mm' : pow10(e + 3) + ' mm'})),
-            {x: xr[1], y: L10(TOL), dy: -5, anchor: 'end', text: '3 mm'},
-            ...label('euler', 'Euler, halves', -4, 16, 'end'), ...label('heun', 'Heun, a quarter', 6, 4), ...label('rk4', 'RK4, a sixteenth', 6, 4),
-            {x: xr[1], y: yr[0], dy: -5, anchor: 'end', text: 'steps in the finer run →'},
-            {x: xr[0], y: yr[1], dx: 4, dy: 10, anchor: 'start', text: '↑ moved on halving'}]});
-      };
-      animate(host, 7, draw, 650);
+      animate(host, 5 * S + 2, draw, 60);
     });
 
     /* lec26-cost: evaluations each study needs, against the precision asked
@@ -1819,7 +1778,15 @@ setTimeout(() => {
         {x: xr[1], y: yr[0], dy: -5, anchor: 'end', text: 'precision asked for →'},
         {x: xr[0], y: yr[1], dx: 30, dy: 10, anchor: 'start', text: '↑ evaluations in the whole study'}];
       const alt = 'Evaluations each convergence study needs against the precision asked for, from 10 mm down to 0.01 mm, on log scales. At 3 mm Euler needs ' + fmtN(n3.euler) + ', Heun ' + fmtN(n3.heun) + ' and RK4 ' + fmtN(n3.rk4) + '. Below ' + (hx * 1000).toFixed(2) + ' mm Heun needs a second halving, ' + fmtN(runs.heun[1].evals) + ' evaluations, and RK4 is the cheapest. Euler climbs past half a million at 0.01 mm.';
-      const N = 60;
+      /* the sweep: coarse to 3 mm, hold; on to just past Heun's first move,
+         where RK4 becomes the cheapest, hold; on to 0.01 mm; then the summary */
+      const eC = eX + 0.01;
+      const legs = [[2, e3, 18], [e3, e3, 30], [e3, eC, 16], [eC, eC, 30], [eC, 5, 24]];
+      const N = legs.reduce((a, l) => a + l[2], 0);
+      const eAt = i => {
+        for (const [a, b, n] of legs) { if (i < n) return {e: a + (b - a) * i / n, hold: a === b}; i -= n; }
+        return {e: 5, hold: false};
+      };
       const draw = i => {
         if (i >= N) {
           redraw(host, {w: 440, h: 220, xRange: xr, yRange: yr, alt, curves,
@@ -1833,16 +1800,19 @@ setTimeout(() => {
               {x: e3, y: L10(n3.heun), dx: 8, dy: 12, anchor: 'start', cls: 'hi', text: fmtN(n3.heun)}]});
           return;
         }
-        const e = 2 + 3 * i / (N - 1), tol = Math.pow(10, -e), mm = tol * 1000;
+        const {e, hold} = eAt(i), tol = Math.pow(10, -e), mm = tol * 1000;
         const v = {euler: need('euler', tol), heun: need('heun', tol), rk4: need('rk4', tol)};
         const best = Object.keys(v).reduce((p, q) => v[q] < v[p] ? q : p);
         const side = e > 4 ? {dx: -4, anchor: 'end'} : {dx: 4, anchor: 'start'};
+        const counts = hold ? Object.keys(v).map(q => ({x: e, y: L10(v[q]), dx: 8, dy: q === 'heun' ? 12 : -4, anchor: 'start',
+          cls: q === best ? 'hi' : '', text: name[q] + ' ' + fmtN(v[q])})) : [];
         redraw(host, {w: 440, h: 220, xRange: xr, yRange: yr, alt, curves,
           leads: [{from: [e, yr[0]], to: [e, yr[1]], cls: 'level'}],
           points: Object.keys(v).map(q => ({x: e, y: L10(v[q]), r: 4, cls: q === best ? 'dot' : 'miss'})),
           notes: [...fixed,
-            {x: e, y: L10(1.2e6), ...side, text: 'within ' + (mm >= 1 ? mm.toFixed(1) : mm >= 0.1 ? mm.toFixed(2) : mm.toFixed(3)) + ' mm'},
-            {x: e, y: L10(1.2e6), dy: 14, ...side, cls: 'hi', text: 'fewest: ' + name[best] + ', ' + fmtN(v[best])}]});
+            {x: e, y: L10(4e5), ...side, text: 'within ' + (mm >= 1 ? mm.toFixed(1) : mm.toFixed(3)) + ' mm'},
+            {x: e, y: L10(4e5), dy: 14, ...side, cls: 'hi', text: 'fewest: ' + name[best] + ', ' + fmtN(v[best])},
+            ...counts]});
       };
       animate(host, N, draw, 70);
     });

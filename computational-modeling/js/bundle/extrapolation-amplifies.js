@@ -967,153 +967,205 @@ function realNoiseRaw(n, sd = 1) {
   return scaleTo(out, sd);
 }
 
-/* One slider: how many tracked frames the fit is given. The noise added to each
-   resample is the tracker's own, measured, so nothing here is tuned. Only the
-   distance extrapolated changes, and the interval is a function of it. */
+/* Extrapolation on the week's example shot, 1144 (data/example/train.json,
+   public, in no student's pack, made). The fit is assignment 8's: the frames
+   after the last upward push, a parabola in height with gravity held at 9.81
+   (or fitted, for comparison), straight lines across the floor, and the falling
+   crossing of rim height. The crossing is split as the A8 example program
+   splits it: meters past the hoop center along the line from the first fitted
+   frame to the hoop, and meters to the right of that line. Each rerun adds the
+   tracker's own noise, from the file's header, to every fitted frame. Nothing
+   here is tuned.
 
-const RIM = 3.048, NRESAMP = 240;
+   The xa* functions are shared with lecture 29's figures, which the deck
+   bundle loads after this module, so the page and the deck compute alike. */
 
-function polyfit(xs, ys, deg) {
-  const n = deg + 1;
-  const A = Array.from({length: n}, (_, i) => {
-    const row = new Float64Array(n + 1);
-    for (let j = 0; j < n; j++) { let q = 0; for (let k = 0; k < xs.length; k++) q += Math.pow(xs[k], i + j); row[j] = q; }
-    let q = 0; for (let k = 0; k < xs.length; k++) q += ys[k] * Math.pow(xs[k], i);
-    row[n] = q; return row;
-  });
+const XA = {ID: 1144, RIM: 3.048, G: 9.81, DRAWS: 1000, LEAVE: 50, SEED: 1144, DT: 0.04,
+            /* frames after the last push in the example pack's short, medium
+               and long records (the median over the 12 records of each) */
+            LENGTHS: [7, 11, 15]};
+
+/* least squares of v on the columns of A (rows of basis values) */
+function xaLsq(rows, v) {
+  const n = rows[0].length, M = Array.from({length: n}, () => new Float64Array(n + 1));
+  for (let k = 0; k < rows.length; k++)
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) M[i][j] += rows[k][i] * rows[k][j];
+      M[i][n] += rows[k][i] * v[k];
+    }
   for (let k = 0; k < n; k++) {
     let p = k;
-    for (let i = k + 1; i < n; i++) if (Math.abs(A[i][k]) > Math.abs(A[p][k])) p = i;
-    [A[k], A[p]] = [A[p], A[k]];
-    if (Math.abs(A[k][k]) < 1e-300) return null;
+    for (let i = k + 1; i < n; i++) if (Math.abs(M[i][k]) > Math.abs(M[p][k])) p = i;
+    [M[k], M[p]] = [M[p], M[k]];
     for (let i = 0; i < n; i++) {
       if (i === k) continue;
-      const f = A[i][k] / A[k][k];
-      for (let c = k; c <= n; c++) A[i][c] -= f * A[k][c];
+      const f = M[i][k] / M[k][k];
+      for (let c = k; c <= n; c++) M[i][c] -= f * M[k][c];
     }
   }
-  return Array.from({length: n}, (_, i) => A[i][n] / A[i][i]);
+  return Array.from({length: n}, (_, i) => M[i][n] / M[i][i]);
 }
 
-/* fit T,Z,X,Y and carry the parabola out to the rim plane */
-function solve(T, Z, X, Y, hx, hy) {
-  const cz = polyfit(T, Z, 2), cx = polyfit(T, X, 1), cy = polyfit(T, Y, 1);
-  if (!cz || !cx || !cy) return null;
-  const [c, b, a] = cz;
-  if (a >= 0) return null;                      // opens upward: never comes down
-  const disc = b * b - 4 * a * (c - RIM);
-  if (disc < 0) return null;                    // never reaches the rim at all
-  const tc = Math.max((-b + Math.sqrt(disc)) / (2 * a), (-b - Math.sqrt(disc)) / (2 * a));
-  return {tc, zAt: tv => c + b * tv + a * tv * tv,
-          miss: Math.hypot(cx[0] + cx[1] * tc - hx, cy[0] + cy[1] * tc - hy)};
+/* the last frame before the top where a parabola through the 9 frames
+   centered on it curves upward, so the hand is still pushing (A8's rule) */
+function xaLastPush(t, z) {
+  let top = 0;
+  for (let i = 1; i < z.length; i++) if (z[i] > z[top]) top = i;
+  let last = 4;
+  for (let i = 4; i < Math.min(top, t.length - 4); i++) {
+    const rows = [], v = [];
+    for (let j = i - 4; j <= i + 4; j++) { const d = t[j] - t[i]; rows.push([1, d, d * d]); v.push(z[j]); }
+    if (xaLsq(rows, v)[2] > 0) last = i;
+  }
+  return last;
 }
 
-mountDemo({
+/* fit frames given as times from the first fitted frame. Height: gravity held
+   (a line through z + g t^2 / 2) or fitted (a parabola). Lines in x and y. */
+function xaFit(T, X, Y, Z, freeG) {
+  const lin = T.map(t => [1, t]);
+  const cx = xaLsq(lin, X), cy = xaLsq(lin, Y);
+  const cz = freeG ? xaLsq(T.map(t => [1, t, t * t]), Z)
+                   : [...xaLsq(lin, Z.map((z, i) => z + 0.5 * XA.G * T[i] * T[i])), -XA.G / 2];
+  return {cx, cy, cz};
+}
+const xaZ = (f, t) => f.cz[0] + f.cz[1] * t + f.cz[2] * t * t;
+const xaXY = (f, t) => [f.cx[0] + f.cx[1] * t, f.cy[0] + f.cy[1] * t];
+
+/* the later time the fitted height passes rim height, or null if it never does */
+function xaCross(f) {
+  const [c, b, a] = f.cz;
+  if (!(a < 0)) return null;
+  const disc = b * b - 4 * a * (c - XA.RIM);
+  if (disc < 0) return null;
+  return (-b - Math.sqrt(disc)) / (2 * a);
+}
+
+/* the shot as fitted from n frames after the last push, and DRAWS reruns.
+   Times are after release, the last push frame. */
+function xaStudy(s, n, freeG = false, draws = XA.DRAWS, seed = XA.SEED, noise) {
+  const lp = xaLastPush(s.t, s.z), first = lp + 1, t0 = s.t[first];
+  const T = [], X = [], Y = [], Z = [];
+  for (let i = first; i < first + n; i++) { T.push(s.t[i] - t0); X.push(s.x[i]); Y.push(s.y[i]); Z.push(s.z[i]); }
+  const x0 = X[0], y0 = Y[0];
+  const ux0 = s.hoop_x - x0, uy0 = s.hoop_y - y0, un = Math.hypot(ux0, uy0);
+  const ux = ux0 / un, uy = uy0 / un;
+  /* meters past the hoop center along the line to it, and right of that line */
+  const split = (px, py) => { const dx = px - s.hoop_x, dy = py - s.hoop_y; return [dx * ux + dy * uy, uy * dx - ux * dy]; };
+  /* along the shot from the first fitted frame, toward the hoop */
+  const along = (px, py) => (px - x0) * ux + (py - y0) * uy;
+  const rel = s.t[lp], off = t0 - rel;         /* fit time + off = time after release */
+  const at = f => { const tc = xaCross(f); return tc === null ? null : {tc: tc + off, p: split(...xaXY(f, tc))}; };
+
+  const base = xaFit(T, X, Y, Z, freeG), bc = at(base);
+  const g = gaussFrom(mulberry(seed)), SV = noise.vertical_m, SH = noise.horizontal_m;
+  const runs = [];
+  for (let k = 0; k < draws; k++) {
+    const Zk = Z.map(v => v + SV * g()), Xk = X.map(v => v + SH * g()), Yk = Y.map(v => v + SH * g());
+    const f = xaFit(T, Xk, Yk, Zk, freeG);
+    runs.push({f, c: at(f)});
+  }
+  const ok = runs.filter(r => r.c);
+  const pct = vals => { const v = vals.slice().sort((p, q) => p - q), m = v.length;
+    const L = Math.round(XA.LEAVE * m / draws); return [v[L], v[m - 1 - L]]; };
+  const longI = ok.length > 20 ? pct(ok.map(r => r.c.p[0])) : [NaN, NaN];
+  const rightI = ok.length > 20 ? pct(ok.map(r => r.c.p[1])) : [NaN, NaN];
+  return {s, n, freeG, lp, first, rel, off, T, X, Y, Z, base, bc, runs, ok, longI, rightI, split, along, ux, uy, x0, y0,
+          tLast: T[T.length - 1] + off, tMid: T.reduce((p, q) => p + q, 0) / T.length + off,
+          /* the 5th and 95th percentile across reruns of the position along the
+             shot at time t after release, as the offset from the fit's own */
+          spreadAt: t => { const ft = t - off, b = along(...xaXY(base, ft));
+            return pct(runs.map(r => along(...xaXY(r.f, ft)) - b)); },
+          /* the same in height */
+          spreadZ: t => { const ft = t - off, b = xaZ(base, ft); return pct(runs.map(r => xaZ(r.f, ft) - b)); }};
+}
+
+/* where the tracked ball came down through rim height: the frame before it
+   falls below, and a straight line to the next frame, split as above */
+function xaObserved(st) {
+  const {s} = st;
+  let top = 0;
+  for (let i = 1; i < s.z.length; i++) if (s.z[i] > s.z[top]) top = i;
+  for (let k = top; k < s.z.length - 1; k++)
+    if (s.z[k] >= XA.RIM && s.z[k + 1] < XA.RIM) {
+      const f = (s.z[k] - XA.RIM) / (s.z[k] - s.z[k + 1]);
+      const x = s.x[k] + f * (s.x[k + 1] - s.x[k]), y = s.y[k] + f * (s.y[k + 1] - s.y[k]);
+      return {t: s.t[k] + f * (s.t[k + 1] - s.t[k]) - st.rel, x, y, p: st.split(x, y)};
+    }
+  return null;
+}
+
+if (typeof document !== 'undefined') mountDemo({
   extrap: {
     async data() {
-      const d = await (await fetch('data/arcs.json')).json();
-      return {arcs: Object.fromEntries(d.arcs.map(a => [a.role, a])), noise: d.tracking_noise_m};
+      const d = await (await fetch('data/example/train.json')).json();
+      return {shot: d.shots.find(q => q.id === XA.ID), noise: d.header.tracking_noise};
     },
-    setting: 'A real tracked three-point shot. The fit is given the first few frames after release ' +
-             'and carried out to the plane of the hoop; the frames are then resampled 240 times ' +
-             'within the tracker&rsquo;s own measured noise and refitted. The event predicted is ' +
-             'always the same one, so the only thing that changes is how far the fit has to reach.',
-    source: {kind: 'measured', text: 'SportVU optical tracking, 2015&ndash;16 NBA season, 25&nbsp;Hz, in meters. The resampling noise is the tracker&rsquo;s own, measured across the set: 3.07&nbsp;cm vertical and 2.84&nbsp;cm horizontal per frame.'},
-    caption: 'The shaded block is the window the fit was given; the amber pair is the 5th and 95th ' +
-             'percentile of 240 refits, drawn at every time. It is tight where the frames are and ' +
-             'opens out beyond them.',
-    segments: [{key: 'arc', label: 'shot', value: 'clean', options: [
-      {value: 'clean', label: 'Well behaved'}, {value: 'lever', label: 'A harder one'}]}],
-    controls: [{key: 'm', label: 'frames fitted', min: 6, max: 20, step: 1, value: 8, dp: 0}],
-    panels: [{label: 'height', unit: 'm', height: 260, xAxis: true,
-              xLabel: 'time since release', xUnit: 's', xScale: 1, yClamp: [0, 6.5]}],
+    setting: 'Example shot 1144, cut a chosen number of frames after the ball leaves the hand. ' +
+             'The frames are fitted and the fit is carried to where the ball comes down through rim ' +
+             'height. Then the fit is taken as the true flight, the tracker&rsquo;s own noise is added ' +
+             'to it at every frame time, and the fit is run again, 1000 times. Only the number of frames changes.',
+    source: {kind: 'measured', text: 'SportVU optical tracking, 2015&ndash;16 NBA season, 25&nbsp;Hz, in meters, the example pack&rsquo;s shot 1144. The noise added is the header&rsquo;s: 3.07&nbsp;cm vertical and 2.84&nbsp;cm horizontal per frame.'},
+    caption: 'Top: the shot from the side, with 40 of the reruns, the tracked frames in gray, rim height ' +
+             'dashed and a square where the tracked ball came down. Bottom: how far apart the reruns put the ' +
+             'ball along the shot at each moment (the middle 90% of them). The shaded block is the fitted ' +
+             'frames. The spread is smallest in the middle of them and grows in a straight line after.',
+    segments: [{key: 'g', label: 'gravity', value: 'held', options: [
+      {value: 'held', label: 'held at 9.81'}, {value: 'free', label: 'fitted'}]}],
+    controls: [{key: 'n', label: 'frames fitted', min: 4, max: 22, step: 1, value: 7, dp: 0}],
+    panels: [{label: 'height', unit: 'm', height: 240, xAxis: true,
+              xLabel: 'along the shot', xUnit: 'm', xScale: 1, yClamp: [2.6, 5.4]},
+             {label: '90% spread along the shot', unit: 'cm', height: 200, xAxis: true,
+              xLabel: 'time after release', xUnit: 's', xScale: 1}],
     readouts: [
-      {key: 'seen', label: 'flight seen'},
-      {key: 'fac',  label: 'extrapolation factor'},
-      {key: 'pred', label: 'predicted miss'},
-      {key: 'band', label: '90% interval'},
-      {key: 'half', label: 'half-width'},
+      {key: 'seen', label: 'last fitted frame'},
+      {key: 'when', label: 'comes down through rim height'},
+      {key: 'long', label: '90% interval, past the center'},
+      {key: 'wide', label: 'width'},
+      {key: 'right', label: '90% interval, right of the line'},
+      {key: 'real', label: 'where the ball came down'},
       {key: 'note', label: ''}
     ],
-    compute(s) {
-      const arc = this.arcs[s.arc], k = arc.rel, t0 = arc.t[k];
-      const m = Math.round(s.m);
-      const SV = this.noise.vertical, SH = this.noise.horizontal;
-
-      const T = [], Z = [], X = [], Y = [];
-      for (let i = k; i < Math.min(k + m, arc.t.length); i++) {
-        T.push(arc.t[i] - t0); Z.push(arc.z[i]); X.push(arc.x[i]); Y.push(arc.y[i]);
-      }
-      const base = solve(T, Z, X, Y, arc.hoop_x, arc.hoop_y);
-
-      const tt = arc.t.map(v => v - t0);
-      const tEnd = tt[tt.length - 1];
-      const TP = linspace(0, tEnd, 200);
-
-      /* the same seed every render, so moving the slider is the only variable */
-      const g = gaussFrom(mulberry(777));
-      const cols = Array.from({length: TP.length}, () => []);
-      const misses = [];
-      for (let b = 0; b < NRESAMP; b++) {
-        const Zb = Z.map(v => v + SV * g()), Xb = X.map(v => v + SH * g()),
-              Yb = Y.map(v => v + SH * g());
-        const f = solve(T, Zb, Xb, Yb, arc.hoop_x, arc.hoop_y);
-        if (!f) continue;
-        misses.push(f.miss);
-        for (let i = 0; i < TP.length; i++) cols[i].push(f.zAt(TP[i]));
-      }
-      const lo = new Float64Array(TP.length), hi = new Float64Array(TP.length);
-      for (let i = 0; i < TP.length; i++) {
-        const c = cols[i].sort((p, q) => p - q);
-        lo[i] = c[Math.round(0.05 * (c.length - 1))];
-        hi[i] = c[Math.round(0.95 * (c.length - 1))];
-      }
-      misses.sort((p, q) => p - q);
-      const q = p => misses[Math.max(0, Math.min(misses.length - 1,
-                      Math.round(p * (misses.length - 1))))];
-      const ok = misses.length > 10;
-      const qlo = ok ? q(0.05) : NaN, qhi = ok ? q(0.95) : NaN;
-      const keyT = arc.key.t;
-
-      const cm = v => (v * 100).toFixed(0) + ' cm';
-
+    compute(st) {
+      const s = this.shot, n = Math.round(st.n), freeG = st.g === 'free';
+      const r = xaStudy(s, n, freeG, XA.DRAWS, XA.SEED, this.noise), obs = xaObserved(r);
+      const tEnd = 1.35, cm = v => (100 * v).toFixed(0);
+      /* the side view: along the shot against height, frames and fits */
+      const ft = linspace(-r.off, tEnd - r.off, 160);
+      const side = f => ({x: Float64Array.from(ft, t => r.along(...xaXY(f, t))), y: Float64Array.from(ft, t => xaZ(f, t))});
+      const bs = side(r.base);
+      const tracked = [];
+      for (let i = r.lp; i < s.t.length && s.t[i] - r.rel <= tEnd; i++)
+        tracked.push({x: r.along(s.x[i], s.y[i]), y: s.z[i]});
+      const fanned = r.runs.slice(0, 40).map(q => ({...side(q.f), cls: 'cast'}));
+      /* the spread along the shot against time after release */
+      const TS = linspace(0, tEnd, 120), lo = new Float64Array(120), hi = new Float64Array(120), hw = new Float64Array(120);
+      TS.forEach((t, i) => { const [a, b] = r.spreadAt(t); lo[i] = a; hi[i] = b; hw[i] = 100 * (b - a); });
+      const ok = r.ok.length > 20;
       return {
-        panels: [{x: TP, y: Float64Array.from(TP, base ? base.zAt : (() => NaN)),
-          range: [0, tEnd],
-          opts: {label: 'fitted height, against the tracked arc',
-            bands: [{x0: 0, x1: T[T.length - 1]}],
-            curves: [{x: Float64Array.from(tt), y: Float64Array.from(arc.z), cls: 'ghost'},
-                     {x: TP, y: lo, cls: 'cast'}, {x: TP, y: hi, cls: 'cast'}],
-            rings: [...Array.from({length: m}, (_, i) => ({x: T[i], y: Z[i]})),
-                    {x: keyT, y: RIM, text: 'the key'}],
-            marks: base && base.tc <= tEnd
-              ? [{t: base.tc, y: RIM, square: true, cast: 'x',
-                  text: 'crosses ' + base.tc.toFixed(3) + ' s', dx: 8, dy: -10}] : []}}],
+        panels: [
+          {x: bs.x, y: bs.y, range: [-0.6, 8.2],
+           opts: {label: 'height, from the side',
+             curves: fanned,
+             scatter: [{x: tracked.map(p => p.x), y: tracked.map(p => p.y), cls: 'scatter', r: 2.4}],
+             rings: r.X.map((x, i) => ({x: r.along(x, r.Y[i]), y: r.Z[i]})),
+             marks: obs ? [{t: r.along(obs.x, obs.y), y: XA.RIM, square: true, text: 'came down', dx: -8, dy: 18}] : [],
+             hlines: [{y: XA.RIM, text: ''}]}},
+          {x: TS, y: hw, range: [0, tEnd],
+           opts: {label: 'spread of the reruns along the shot', bands: [{x0: r.T[0] + r.off, x1: r.tLast}],
+             yRange: freeG ? undefined : [0, 60],
+             marks: ok && r.bc ? [{t: r.bc.tc, y: 100 * r.spreadAt(r.bc.tc).reduce((p, q) => q - p), text: 'at the crossing'}] : []}}],
         readouts: {
-          seen: T[T.length - 1].toFixed(2) + ' s of flight',
-          fac:  (keyT / T[T.length - 1]).toFixed(1) + '×',
-          pred: base ? cm(base.miss) + ' from the center' : 'never reaches the rim',
-          band: ok ? cm(qlo) + ' to ' + cm(qhi) : '—',
-          half: ok ? '±' + cm((qhi - qlo) / 2) : '—',
-          /* Two things go wrong with a naive ± here, and both are worth naming.
-             The distribution is strongly right-skewed, and the reported quantity
-             is a distance -- a magnitude -- so noise can only push it away from
-             the hoop, never through it. That second effect can put the whole
-             resampled interval above the point estimate. */
-          note: !ok ? 'Too few resamples produced a usable crossing to quote an interval.'
-            : base && base.miss < qlo
-              ? 'Every resample landed further from the hoop than the unperturbed estimate of ' +
-                cm(base.miss) + '. The reported quantity is a distance, so noise in any ' +
-                'direction increases it: the interval is biased away from zero, and cannot be ' +
-                'centered on the estimate.'
-            : base && (qhi - base.miss) > 3 * Math.max(base.miss - qlo, 1e-9)
-              ? 'The interval is lopsided: ' + cm(base.miss - qlo) + ' below the estimate and ' +
-                cm(qhi - base.miss) + ' above it. A single ± understates how wrong this can be, ' +
-                'which is why the set is scored on the median rather than the mean.'
-            : (misses.length < NRESAMP
-                ? (NRESAMP - misses.length) + ' of ' + NRESAMP + ' resamples produced a parabola ' +
-                  'that never comes back down to rim height at all.'
-                : '')
+          seen: r.tLast.toFixed(2) + ' s after release',
+          when: r.bc ? r.bc.tc.toFixed(2) + ' s after release, ' + (r.bc.tc - r.tLast).toFixed(2) + ' s after the last frame' : 'never',
+          long: ok ? cm(r.longI[0]) + ' to ' + cm(r.longI[1]) + ' cm' : '—',
+          wide: ok ? cm(r.longI[1] - r.longI[0]) + ' cm' : '—',
+          right: ok ? cm(r.rightI[0]) + ' to ' + cm(r.rightI[1]) + ' cm' : '—',
+          real: obs ? cm(obs.p[0]) + ' cm past the center, ' + cm(Math.abs(obs.p[1])) +
+                      (obs.p[1] < 0 ? ' cm left' : ' cm right') + ', ' + obs.t.toFixed(2) + ' s after release' : '—',
+          note: r.ok.length < XA.DRAWS
+            ? (XA.DRAWS - r.ok.length) + ' of ' + XA.DRAWS + ' reruns curve the wrong way or never come back down to rim height.'
+            : ''
         }
       };
     }

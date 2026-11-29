@@ -967,12 +967,25 @@ function realNoiseRaw(n, sd = 1) {
   return scaleTo(out, sd);
 }
 
-/* Resample a real tracked shot within the tracker's own measured noise, refit,
-   re-solve, and watch the distribution of answers build. The whole pipeline runs
-   on every draw — fit, extrapolate, root-find — which is the point: nothing here
-   is a formula for the uncertainty, it is the analysis run again. */
+/* Resampling the week's ball, example shot 1144 of data/example/train.json,
+   cut to a short record the way assignment 8 cuts its training arcs: the 7
+   frames after the hand's last upward push (frames 11 to 17, 0.04 to 0.28 s
+   after the release at frame 10 that the week 9 decks count from). The
+   pipeline is assignment 8's: lines across the floor, a parabola in height
+   with g held at 9.81 (or fitted, to show what holding it does), the falling
+   crossing of rim height, and the crossing split into how far past the hoop
+   center it lands (along the line from the first fitted frame to the hoop)
+   and how far to the right of that line. Each draw adds the tracker's noise
+   from the file header to every coordinate of every fitted frame and runs the
+   whole pipeline again (the shortcut, which gives the same refit as adding
+   the noise to the fitted curve, see onFit). The 90% interval leaves out the lowest and highest 5%
+   of the answers, as assignment 8's program does. The deck (lecture 27) uses
+   these same functions, so the page and the deck resample alike. */
 
-const RIM = 3.048, MFR = 10;
+const G = 9.81, RIM = 3.048, K = 0.016;       // K per meter, week 9's drag
+const CLEAN = 0.109, OUT = 0.348;             // hoop radius minus and plus the ball's, m
+const NSHORT = 7;                             // frames in a short record after the last push
+const SEED = 1144;
 
 function polyfit(xs, ys, deg) {
   const n = deg + 1;
@@ -993,94 +1006,280 @@ function polyfit(xs, ys, deg) {
       for (let c = k; c <= n; c++) A[i][c] -= f * A[k][c];
     }
   }
-  return Array.from({length: n}, (_, i) => A[i][n] / A[i][i]);
+  return Array.from({length: n}, (_, i) => A[i][n] / A[i][i]);   // c0, c1, c2
 }
 
-/* the pipeline under test, start to finish */
-function pipeline(T, Z, X, Y, hx, hy) {
-  const cz = polyfit(T, Z, 2), cx = polyfit(T, X, 1), cy = polyfit(T, Y, 1);
-  if (!cz || !cx || !cy) return NaN;
-  const [c, b, a] = cz;
-  if (a >= 0) return NaN;
-  const disc = b * b - 4 * a * (c - RIM);
-  if (disc < 0) return NaN;
-  const tc = Math.max((-b + Math.sqrt(disc)) / (2 * a), (-b - Math.sqrt(disc)) / (2 * a));
-  return Math.hypot(cx[0] + cx[1] * tc - hx, cy[0] + cy[1] * tc - hy);
+/* least-squares intercept and slope */
+function line(T, Y) {
+  const n = T.length;
+  let st = 0, sy = 0, stt = 0, sty = 0;
+  for (let i = 0; i < n; i++) { st += T[i]; sy += Y[i]; stt += T[i] * T[i]; sty += T[i] * Y[i]; }
+  const b = (n * sty - st * sy) / (n * stt - st * st);
+  return [(sy - b * st) / n, b];
 }
 
-mountDemo({
-  resample: {
-    async data() {
-      const d = await (await fetch('data/arcs.json')).json();
-      return {arc: d.arcs.find(a => a.role === 'clean'), noise: d.tracking_noise_m};
-    },
-    setting: 'Ten tracked frames of a real three-point attempt &mdash; 0.36&nbsp;s of flight. Each ' +
-             'draw perturbs every frame by the tracker&rsquo;s own measured noise, refits the ' +
-             'parabola, re-solves for the hoop plane, and records how far from the center the ' +
-             'ball is predicted to pass.',
-    source: {kind: 'measured', text: 'SportVU optical tracking, 2015&ndash;16 NBA season, 25&nbsp;Hz, in meters. The perturbation is the tracker&rsquo;s measured per-frame noise, 3.07&nbsp;cm vertical and 2.84&nbsp;cm horizontal &mdash; not a figure chosen to make the demonstration work.'},
-    caption: 'The amber band is the 90% interval read off the draws so far; the marked line is what ' +
-             'the unperturbed frames give. The distribution stops moving long before it looks ' +
-             'smooth, which is the practical stopping rule.',
-    controls: [{key: 'n', label: 'draws', min: 20, max: 1500, step: 20, value: 1000, dp: 0}],
-    panels: [{hist: true, label: 'predicted distance from the hoop center', unit: 'cm',
-              height: 250, xLabel: 'predicted miss', xUnit: 'cm', nbins: 54}],
-    readouts: [
-      {key: 'n',    label: 'draws'},
-      {key: 'base', label: 'from the frames as recorded'},
-      {key: 'med',  label: 'median of the draws'},
-      {key: 'mean', label: 'mean of the draws'},
-      {key: 'band', label: '90% interval'},
-      {key: 'note', label: ''}
-    ],
-    compute(s) {
-      const arc = this.arc, k = arc.rel, t0 = arc.t[k];
-      const SV = this.noise.vertical, SH = this.noise.horizontal;
-      const T = [], Z = [], X = [], Y = [];
-      for (let i = k; i < k + MFR; i++) {
-        T.push(arc.t[i] - t0); Z.push(arc.z[i]); X.push(arc.x[i]); Y.push(arc.y[i]);
-      }
-      const base = pipeline(T, Z, X, Y, arc.hoop_x, arc.hoop_y);
-
-      /* one fixed stream, so raising the draw count extends the run rather than
-         replacing it — the distribution should be seen to settle, not to jump */
-      const g = gaussFrom(mulberry(20260908));
-      const n = Math.round(s.n), vals = [];
-      for (let b = 0; b < n; b++) {
-        const Zb = Z.map(v => v + SV * g()), Xb = X.map(v => v + SH * g()),
-              Yb = Y.map(v => v + SH * g());
-        const v = pipeline(T, Zb, Xb, Yb, arc.hoop_x, arc.hoop_y);
-        if (isFinite(v)) vals.push(v * 100);
-      }
-      vals.sort((p, q) => p - q);
-      const q = p => vals[Math.max(0, Math.min(vals.length - 1,
-                     Math.round(p * (vals.length - 1))))];
-      const mean = vals.reduce((p, v) => p + v, 0) / Math.max(1, vals.length);
-      const lo = q(0.05), hi = q(0.95);
-
-      return {
-        panels: [{values: vals,
-          opts: {band: [lo, hi], bandCls: 'pctband',
-                 truth: base * 100, truthLabel: 'as recorded',
-                 range: [0, q(0.98)]}}],
-        readouts: {
-          n: vals.length.toLocaleString(),
-          base: (100 * base).toFixed(1) + ' cm',
-          med: q(0.5).toFixed(1) + ' cm',
-          mean: mean.toFixed(1) + ' cm',
-          band: lo.toFixed(0) + ' to ' + hi.toFixed(0) + ' cm',
-          /* mean above median is the signature of the right tail, and both above
-             the recorded value is the signature of reporting a magnitude */
-          note: vals.length < 40 ? 'Too few draws to read an interval from.'
-            : (mean > q(0.5) * 1.15
-                ? 'The mean sits ' + (mean - q(0.5)).toFixed(0) + ' cm above the median: the ' +
-                  'distribution has a long right tail, so the mean is not the number to report.'
-                : '')
-        }
-      };
-    }
+/* assignment 8's last push: the last frame before the top where a parabola
+   through the 9 frames centered on it curves upward */
+function lastPush(t, z) {
+  const top = z.indexOf(Math.max(...z));
+  let last = 4;
+  for (let i = 4; i < Math.min(top, t.length - 4); i++) {
+    const c = polyfit(t.slice(i - 4, i + 5).map(v => v - t[i]), z.slice(i - 4, i + 5), 2);
+    if (c && c[2] > 0) last = i;
   }
-});
+  return last;
+}
+
+/* the week 9 decks' release, which sets the clock: back from the top while
+   the vertical speed (a centered difference over four frames) still rises */
+function releaseFrame(t, z) {
+  const vz = z.map((_, i) => i >= 2 && i < z.length - 2 ? (z[i + 2] - z[i - 2]) / (t[i + 2] - t[i - 2]) : NaN);
+  let i = z.indexOf(Math.max(...z));
+  while (i > 3 && (vz[i - 1] > vz[i] || vz[i - 2] > vz[i])) i--;
+  return i;
+}
+
+/* the fit of a set of frames, as functions of u, seconds from the first */
+function fitFrames(U, X, Y, Z, fitG) {
+  const cx = line(U, X), cy = line(U, Y);
+  let cz;
+  if (fitG) { cz = polyfit(U, Z, 2); if (!cz) return null; }
+  else { const b = line(U, Z.map((z, i) => z + 0.5 * G * U[i] * U[i])); cz = [b[0], b[1], -G / 2]; }
+  return {cx, cy, cz, at: u => [cx[0] + cx[1] * u, cy[0] + cy[1] * u, cz[0] + cz[1] * u + cz[2] * u * u]};
+}
+
+/* the fitted curve read at the frame times: the frames a tracker with no
+   noise would have recorded, if the fit were the ball's true path. The page
+   and deck teach resampling as noise added to these points. resample() below
+   adds the same noise to the recorded frames instead, which gives the same
+   refit draw for draw, because every fit here is least squares and so linear
+   in the frames: the refit is the fit of the frames plus a fit of the noise
+   alone, which with g held is a straight line in each coordinate. */
+function onFit(rec, X, Y, Z, fitG) {
+  const f = fitFrames(rec.U, X, Y, Z, fitG), p = rec.U.map(u => f.at(u));
+  return {X: p.map(q => q[0]), Y: p.map(q => q[1]), Z: p.map(q => q[2])};
+}
+
+/* the pipeline: fit, then the falling crossing of rim height. Returns u at
+   the crossing and the point there, or null when the fitted curve never
+   comes back down through the rim (it opens upward or peaks below it) */
+function crossing(U, X, Y, Z, fitG) {
+  const f = fitFrames(U, X, Y, Z, fitG);
+  if (!f) return null;
+  const [c0, c1, c2] = f.cz;
+  if (!(c2 < 0)) return null;
+  const disc = c1 * c1 - 4 * c2 * (c0 - RIM);
+  if (disc < 0) return null;
+  const u = (-c1 - Math.sqrt(disc)) / (2 * c2);   // with c2 < 0, the later root
+  const p = f.at(u);
+  return {u, x: p[0], y: p[1]};
+}
+
+/* week 9's flight with drag from the same fit: the state read at the middle
+   of the fitted frames, stepped by RK4 in 5 ms steps until the height comes
+   down through the rim */
+const dragRate = (t, s) => {
+  const sp = Math.hypot(s[3], s[4], s[5]);
+  return [s[3], s[4], s[5], -K * sp * s[3], -K * sp * s[4], -G - K * sp * s[5]];
+};
+function dragCrossing(U, X, Y, Z) {
+  const f = fitFrames(U, X, Y, Z, false);
+  const um = U.reduce((p, q) => p + q, 0) / U.length;
+  const p = f.at(um);
+  let s = [p[0], p[1], p[2], f.cx[1], f.cy[1], f.cz[1] + 2 * f.cz[2] * um], u = um;
+  const h = 0.005;
+  for (let k = 0; k < 2000; k++) {
+    const nx = STEPPERS.rk4(dragRate, u, s, h);
+    if (nx[5] < 0 && nx[2] < RIM) {
+      const q = (s[2] - RIM) / (s[2] - nx[2]);
+      return {u: u + q * h, x: s[0] + q * (nx[0] - s[0]), y: s[1] + q * (nx[1] - s[1])};
+    }
+    s = nx; u += h;
+  }
+  return null;
+}
+
+/* a crossing point as [past, right]: meters past the hoop center along the
+   line from (x0, y0) to the hoop, and meters to the right of that line as the
+   shooter sees it */
+function split(xc, yc, x0, y0, hx, hy) {
+  let ux = hx - x0, uy = hy - y0;
+  const n = Math.hypot(ux, uy); ux /= n; uy /= n;
+  const dx = xc - hx, dy = yc - hy;
+  return [dx * ux + dy * uy, uy * dx - ux * dy];
+}
+
+/* the shot, its clock, its short record and where the tracked ball came
+   down through the rim (straight between the frames either side, page 19) */
+function shortRecord(shot, nAfter = NSHORT) {
+  const rel = releaseFrame(shot.t, shot.z), lp = lastPush(shot.t, shot.z);
+  const first = lp + 1, end = first + nAfter;
+  const T = shot.t.map(v => v - shot.t[rel]);
+  const pick = arr => arr.slice(first, end);
+  const top = shot.z.indexOf(Math.max(...shot.z));
+  let ic = top; while (shot.z[ic] >= RIM) ic++;
+  const q = (shot.z[ic - 1] - RIM) / (shot.z[ic - 1] - shot.z[ic]);
+  const lerp = arr => arr[ic - 1] + q * (arr[ic] - arr[ic - 1]);
+  const x0 = shot.x[first], y0 = shot.y[first], hx = shot.hoop_x, hy = shot.hoop_y;
+  const tracked = {t: lerp(T), x: lerp(shot.x), y: lerp(shot.y)};
+  tracked.pr = split(tracked.x, tracked.y, x0, y0, hx, hy);
+  return {shot, rel, lp, first, end, T, t0: T[first], tFr: pick(T), U: pick(T).map(v => v - T[first]),
+          X: pick(shot.x), Y: pick(shot.y), Z: pick(shot.z), x0, y0, hx, hy, tracked};
+}
+
+/* one answer from a set of frames, as the report gives it */
+function answer(rec, X, Y, Z, mode) {
+  const c = mode === 'drag' ? dragCrossing(rec.U, X, Y, Z) : crossing(rec.U, X, Y, Z, mode === 'fitg');
+  if (!c) return null;
+  const [past, right] = split(c.x, c.y, rec.x0, rec.y0, rec.hx, rec.hy);
+  return {t: rec.t0 + c.u, x: c.x, y: c.y, past, right, dist: Math.hypot(c.x - rec.hx, c.y - rec.hy)};
+}
+
+/* n draws: each adds the tracker's noise to every coordinate of every frame
+   and runs the whole pipeline again. One fixed stream, so more draws extend
+   the run and never replace it. Answers that never come down are null. */
+function resample(rec, noise, n, mode, seed = SEED) {
+  const g = gaussFrom(mulberry(seed)), out = [];
+  for (let b = 0; b < n; b++) {
+    const Z = rec.Z.map(v => v + noise.vertical_m * g()),
+          X = rec.X.map(v => v + noise.horizontal_m * g()),
+          Y = rec.Y.map(v => v + noise.horizontal_m * g());
+    out.push({X, Y, Z, a: answer(rec, X, Y, Z, mode)});
+  }
+  return out;
+}
+
+/* the interval at a level: sort, leave out the lowest and highest share */
+function interval(vals, level) {
+  const s = [...vals].sort((p, q) => p - q), n = s.length;
+  const leave = Math.round(n * (1 - level) / 2);
+  return {lo: s[leave], hi: s[n - 1 - leave], med: s[Math.floor((n - 1) / 2)], leave, n, sorted: s};
+}
+
+const LEVELS = [0.5, 0.68, 0.9, 0.95, 0.99];
+const KSIG = {0.5: 0.674, 0.68: 1.000, 0.9: 1.645, 0.95: 1.960, 0.99: 2.576};
+const QTY = {
+  past: {get: a => a.past, label: 'past the hoop center', short: 'past the center'},
+  right: {get: a => a.right, label: 'right of the line to the hoop', short: 'to the right'},
+  dist: {get: a => a.dist, label: 'distance from the hoop center', short: 'from the center'}
+};
+
+if (typeof document !== 'undefined') {
+  const loadShot = async () => {
+    const d = await (await fetch('data/example/train.json')).json();
+    const shot = d.shots.find(s => s.id === 1144);
+    return {rec: shortRecord(shot), noise: d.header.tracking_noise};
+  };
+  const cm = v => (100 * v).toFixed(0).replace('-', '−') + ' cm';
+  const SRC = {kind: 'measured', text: 'Example shot 1144 (example pack, <code>train.json</code>), SportVU optical tracking, 2015&ndash;16 NBA season, 25&nbsp;Hz, in meters. The noise added is the tracker&rsquo;s own, from the header of the shots file: 3.07&nbsp;cm vertical and 2.84&nbsp;cm horizontal per frame.'};
+
+  mountDemo({
+    resample: {
+      async data() {
+        const L = await loadShot();
+        /* every draw once, for each way of fitting; the slider reads the first n */
+        L.runs = {held: resample(L.rec, L.noise, 1500, 'held'), fitg: resample(L.rec, L.noise, 1500, 'fitg')};
+        return L;
+      },
+      setting: 'Ball 1144, cut to its first 7 frames after the hand&rsquo;s last push, 0.04 to 0.28&nbsp;s ' +
+               'after release. Each draw takes the fit of those frames as the ball&rsquo;s path, scatters ' +
+               'a new set of frames about it by the tracker&rsquo;s noise, fits them again, and finds where ' +
+               'that fit comes down through rim height.',
+      source: SRC,
+      caption: 'The shaded band is the interval at the chosen level, read off the draws so far. ' +
+               'The marked line is where the tracked ball actually came down. Raise the draws and ' +
+               'watch the band stop moving.',
+      controls: [{key: 'n', label: 'draws', min: 20, max: 1500, step: 20, value: 1000, dp: 0},
+                 {key: 'lvl', label: 'level', min: 0, max: 4, step: 1, value: 2, dp: 0,
+                  fmt: v => Math.round(100 * LEVELS[Math.round(v)]) + '%'}],
+      segments: [{key: 'q', label: 'answer', value: 'past', options: [
+                   {value: 'past', label: 'Past the center'}, {value: 'right', label: 'To the right'},
+                   {value: 'dist', label: 'From the center'}]},
+                 {key: 'g', label: 'gravity', value: 'held', options: [
+                   {value: 'held', label: 'Held at 9.81'}, {value: 'fitg', label: 'Fitted'}]}],
+      panels: [{hist: true, label: 'number of draws', unit: '', height: 250,
+                xLabel: 'where the draw comes down', xUnit: 'cm', nbins: 54}],
+      readouts: [
+        {key: 'base', label: 'from the frames as recorded'},
+        {key: 'band', label: 'interval'},
+        {key: 'w', label: 'width'},
+        {key: 'none', label: 'never came down'},
+        {key: 'seen', label: 'tracked ball'}
+      ],
+      compute(s) {
+        const Q = QTY[s.q], lvl = LEVELS[Math.round(s.lvl)];
+        const runs = this.runs[s.g].slice(0, Math.round(s.n));
+        const vals = runs.filter(r => r.a).map(r => 100 * Q.get(r.a));
+        const base = answer(this.rec, this.rec.X, this.rec.Y, this.rec.Z, s.g);
+        const tr = this.rec.tracked;
+        const seen = s.q === 'past' ? tr.pr[0] : s.q === 'right' ? tr.pr[1] : Math.hypot(tr.x - this.rec.hx, tr.y - this.rec.hy);
+        const iv = interval(vals, lvl);
+        const lo = iv.lo, hi = iv.hi;
+        return {
+          panels: [{values: vals, opts: {band: [lo, hi], bandCls: 'pctband', truth: Math.round(100 * seen),
+                    truthLabel: 'tracked', range: [iv.sorted[Math.floor(0.01 * iv.n)], iv.sorted[Math.ceil(0.99 * (iv.n - 1))]]}}],
+          readouts: {
+            base: base ? cm(Q.get(base)) + ' ' + Q.short : 'never comes down',
+            band: lo.toFixed(0).replace('-', '−') + ' to ' + hi.toFixed(0).replace('-', '−') + ' cm, ' +
+                  Math.round(100 * lvl) + '% of ' + vals.length.toLocaleString('en-US'),
+            w: (hi - lo).toFixed(0) + ' cm',
+            none: (runs.length - vals.length) + ' of ' + runs.length,
+            seen: cm(seen) + ', ' + (100 * seen >= lo && 100 * seen <= hi ? 'inside' : 'outside') + ' the interval'
+          }
+        };
+      }
+    },
+
+    /* the optional block: the same draws read under the two conventions */
+    interval: {
+      async data() {
+        const L = await loadShot();
+        L.runs = {held: resample(L.rec, L.noise, 1000, 'held'), fitg: resample(L.rec, L.noise, 1000, 'fitg')};
+        return L;
+      },
+      setting: 'The thousand draws from the demo above, held fixed. The controls change only how the ' +
+               'interval is read off them.',
+      source: SRC,
+      caption: 'The shaded band is the interval as reported. Switch conventions at a fixed level: the ' +
+               'same draws, the same level, two different intervals.',
+      segments: [{key: 'conv', label: 'convention', value: 'pct', options: [
+                   {value: 'pct', label: 'Percentiles'}, {value: 'sd', label: 'Mean ± kσ'}]},
+                 {key: 'g', label: 'gravity', value: 'fitg', options: [
+                   {value: 'held', label: 'Held at 9.81'}, {value: 'fitg', label: 'Fitted'}]}],
+      controls: [{key: 'lvl', label: 'level', min: 0, max: 4, step: 1, value: 2, dp: 0,
+                  fmt: v => Math.round(100 * LEVELS[Math.round(v)]) + '%'}],
+      panels: [{hist: true, label: 'number of draws', unit: '', height: 250,
+                xLabel: 'distance from the hoop center', xUnit: 'cm', nbins: 54}],
+      readouts: [
+        {key: 'band', label: 'interval'},
+        {key: 'other', label: 'the other convention gives'},
+        {key: 'cov', label: 'draws actually inside'}
+      ],
+      compute(s) {
+        const lvl = LEVELS[Math.round(s.lvl)], kk = KSIG[lvl];
+        const vals = this.runs[s.g].filter(r => r.a).map(r => 100 * r.a.dist);
+        const n = vals.length, iv = interval(vals, lvl);
+        const mean = vals.reduce((p, v) => p + v, 0) / n;
+        let sq = 0; for (const v of vals) sq += (v - mean) ** 2;
+        const sd = Math.sqrt(sq / (n - 1));
+        const sLo = mean - kk * sd, sHi = mean + kk * sd;
+        const pct = s.conv === 'pct';
+        const lo = pct ? iv.lo : sLo, hi = pct ? iv.hi : sHi;
+        let inside = 0; for (const v of vals) if (v >= lo && v <= hi) inside++;
+        const c = v => v.toFixed(0).replace('-', '−') + ' cm';
+        return {
+          panels: [{values: vals, opts: {band: [Math.max(lo, 0), hi], bandCls: 'pctband',
+                    range: [0, iv.sorted[Math.ceil(0.97 * (n - 1))]]}}],
+          readouts: {
+            band: c(lo) + ' to ' + c(hi) + (pct ? ', by percentiles' : ', mean ± ' + kk + 'σ'),
+            other: pct ? c(sLo) + ' to ' + c(sHi) : c(iv.lo) + ' to ' + c(iv.hi),
+            cov: (100 * inside / n).toFixed(1) + '% of ' + n.toLocaleString('en-US')
+          }
+        };
+      }
+    }
+  });
+}
 
 /* ---- code: highlighting + per-line notes ---- */
 const RULES={

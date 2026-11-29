@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Coverage — Computational Physical Modeling</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
-  <link rel="stylesheet" href="css/blocks.css?v=20261113083220">
-  <link rel="stylesheet" href="css/demos.css?v=20261113083220">
+  <link rel="stylesheet" href="css/blocks.css?v=20261127134427">
+  <link rel="stylesheet" href="css/demos.css?v=20261127134427">
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
     onload="renderMathInElement(document.body, {
@@ -834,9 +834,6 @@
           <a href="propagating-by-resampling.html">Resampling</a>
         
           <span class="site-nav-sep">·</span>
-          <a href="reporting-an-interval.html">Reporting an interval</a>
-        
-          <span class="site-nav-sep">·</span>
           <strong>Coverage</strong>
         
           <span class="site-nav-sep">·</span>
@@ -904,145 +901,182 @@
 
 <div class="claim">
   <span class="label">Claim</span>
-  <p class="exact">An interval reported at <dfn data-g="confidence-level">confidence level</dfn>
-  <em>α</em> asserts that, over repeated cases of the same kind, the true value falls inside the
-  interval in a proportion <em>α</em> of them. That proportion is the
-  <dfn data-g="coverage">coverage</dfn>, and it is measurable whenever the truth is known.
-  Intervals built from the <dfn data-g="residual">residual</dfn> of a fit are commonly reported
-  and
-  commonly fail this test.</p>
-  <p class="plain">  A 90% interval is a prediction about how often you will be right, and you can count how often
-  you were.</p>
+  <p class="exact">A 90% interval on where the ball comes down claims that, over many shots, the
+  ball comes down inside its interval about 9 times in 10. The share of real shots where it does is
+  the interval's <dfn data-g="coverage">coverage</dfn>, and it is counted on shots where we saw
+  where the ball came down. On 391 tracked shots, each cut to its first 7 frames after the hand lets
+  go, the intervals from a fitted parabola held their 90% side to side and covered 58% in the
+  long/short direction (along the line from where the ball leaves the hand to the hoop). Most of the
+  long/short misses (157 of 165) were balls that came down short, which is consistent with the
+  parabola leaving out drag. Stepping the same fit with drag raises the count to 73%, and the misses
+  flip to long (30 short, 75 long), so drag is likely part of what the parabola leaves out, though
+  this drag model does not reach 90% either.</p>
+  <p class="plain">When you say 90%, count how often you were right on shots you can check. Then
+  look at which side the misses fall on. If they pile up on one side, the model has likely left
+  something out.</p>
 </div>
 
-<h2 id="only-the-rate-can-be-checked">Checking the Rate</h2>
+<h2 id="what-ninety-percent-claims">A 90% Interval Claims 9 Balls in 10 Come Down Inside</h2>
 
-<p>Reporting <em>d</em> = 82 ± 114 cm at 90% confidence is three separate statements, being a
-value, a half-width, and a rate. The rate is the part that can be checked. It cannot be checked
-on one case. A single interval either contains the truth or does not, and either outcome is
-consistent with any confidence level, because the claim is about a population of cases. For this reason the
-check needs a population of cases. Run the same procedure many times on situations where the
-answer is known, and count.</p>
+<p>Bob wants an interval on where the ball comes down through rim height (3.048&nbsp;m), and he
+wants to say "ninety percent" and mean it. We will call the point where the ball comes down through
+rim height its <em>crossing</em>. <a href="propagating-by-resampling.html">Resampling</a> gives us
+the interval. We fit the frames of a short record (a record that stops a few frames after the ball
+leaves the hand) and solve for where the fitted path comes down through rim height. Then we take
+that fit as the ball's true flight, read it at each frame time, add noise to each of those points,
+refit them and solve again. The noise is drawn from a bell-shaped spread (<dfn
+data-g="gaussian-noise">Gaussian noise</dfn>) at the size the tracker's header gives, 3.07&nbsp;cm in
+height and 2.84&nbsp;cm in each floor coordinate. Our code adds the noise to the recorded frames,
+which gives the same refits because every fit here is least squares and so linear in the data (<a
+href="propagating-by-resampling.html#shifting-the-recorded-frames">Resampling</a> shows why). Each
+of these reruns lands a little differently, and we make a thousand of them. If we leave out the 50 that land furthest one way and
+the 50 furthest the other, the 900 left in the middle span the interval.</p>
 
-$$\text{coverage} = \frac{\text{intervals containing the truth}}{\text{intervals}}$$
+<p>The 90% is the interval's <dfn data-g="confidence-level">level</dfn>, and it is a claim about
+many shots. That is, if we build intervals this way on a hundred shots, the ball should come down
+inside about 90 of them and outside about 10. A single shot either lands inside its interval or it
+does not, so one shot can neither confirm nor refute the claim. The claim may be true or false, and
+this page is about finding out which. We find out by counting on real shots whose crossing we can
+see.</p>
 
-<p>If the reported level is 90% and the coverage comes out at 88%, the interval is doing what it
-claimed, and if it comes out at 4% the label is wrong.</p>
+<p>A crossing is a point on the floor plan, so the interval has two parts. Both are measured from
+the hoop center, using the line from the first fitted frame (just after the ball leaves the hand) to
+the hoop. One part is how far past the hoop center the ball comes down along that line (positive is
+<em>long</em>, negative is <em>short</em>). The other is how far it comes down to the side of the line
+(positive is to the shooter's <em>right</em>, negative to the <em>left</em>). This is the split one of
+the assignment&nbsp;8 example programs uses, and both numbers can take either sign.</p>
 
-<h2 id="140-shots-through-one-pipeline">The 140-Shot Test</h2>
+<h2 id="one-shot">Shot 1144's Interval Lies Past the Rim</h2>
 
-<p>140 real three-point attempts, each tracked at 25&nbsp;Hz. For every one of them the same
-pipeline runs: take the first ten frames after release, least-squares fit a parabola in height
-and lines in the two ground coordinates, solve for where that trajectory meets the plane of the
-hoop, and report how far from the center it passes. Ten frames is 0.36&nbsp;s of flight and the
-crossing is about a second later, so every case is an <dfn
-data-g="extrapolation">extrapolation</dfn> to roughly three times the observed span. The answer
-each interval is checked against is the same shot fitted over its whole free-flight window. That
-is not a ground-truth trajectory, because there is none, so this is a fit-to-fit comparison and
-the check is if anything gentler than reality would be. The test is whole arcs cut off early and
-then scored against themselves, which gives cases whose answers are known. Ten
-frames is one choice of where to cut. A short record holds about seven frames of flight, and the
-demo below has a slider for the number of frames.</p>
+<p>Week 9's shot is a good place to see one interval. Shot 1144 went in clean. Cut to a short
+record it keeps the 7 frames after the hand lets go, which is 0.24&nbsp;s of flight, and the ball
+reaches rim height about 0.9&nbsp;s after the last of them. Fitted with gravity alone, the short
+record says the ball comes down 60&nbsp;cm long, and the 90% interval runs from 25 to 98&nbsp;cm long.
+The inside of the rim reaches 22.9&nbsp;cm past the center, so the interval puts the ball beyond the
+back of the rim. The tracked frames say it came down 5&nbsp;cm long and 3&nbsp;cm left, through the
+hoop. Along the line, the real crossing is 20&nbsp;cm short of the interval.</p>
 
-<h2 id="resampling-within-the-residual-scatter">Resampling Within the Residual Scatter</h2>
+<p>Across the line the interval runs from 47 to 4&nbsp;cm left. The ball came down 3&nbsp;cm left, so
+this one misses too, by about a centimeter. Over the 391 shots below, the left/right intervals turn
+out to hold their 90%, though a single shot cannot show that. A true 90% interval still misses about
+one shot in ten, and shot 1144 may be one of them. Checking the claim takes many shots.</p>
 
-<p>The fit produces residuals: the gaps between the ten measured heights and the fitted parabola.
-Their scatter is the natural estimate of the measurement noise, and <dfn
-data-g="resampling">resampling</dfn> within it is the natural way to turn that into an interval.
-Perturb the frames by <dfn data-g="gaussian-noise">Gaussian</dfn> draws at the residual scatter,
-refit, re-solve, and take the 5th and 95th percentiles of the resulting predictions. That the
-draws are Gaussian is itself an assumption, and one more thing the interval will not know it has
-made. Every step of that is defensible, and it is close to what a careful student usually produces
-unprompted. On these 140 shots at ten frames it gives a median 90% interval 93&nbsp;cm wide when
-the squared residuals are averaged over the ten frames, and 109&nbsp;cm when their sum is divided by
-seven, the frames left over after three parameters are fitted.</p>
+<h2 id="the-391-shots">391 Training Shots Come Down Untouched</h2>
 
-<h2 id="how-often-the-interval-contains-the-answer">Measured Coverage</h2>
+<p>The check needs shots where we know where the ball came down. The course training set
+holds 697 whole arcs, recorded from before the ball leaves the hand until after it passes rim height.
+On most of them we can read the crossing off the frames: take the frame before the ball comes down
+through 3.048&nbsp;m and the frame after it, and draw a straight line between them. That reading
+describes free flight only if the ball touched nothing first. On 277 arcs the ball hits the rim or the
+backboard before it comes down through rim height (by the acceleration test described below), 28 have a stretch where the tracker filled in a
+gap with a straight line (assignment&nbsp;5 found these), and one never comes back down to rim height.
+That leaves 391 shots. We cut each one to the 7 frames after the hand lets go and run the same
+pipeline on it as on a real short record. (The test short records hold 3 to 10 frames after the hand
+lets go, and 7 is their median, the middle value.)</p>
 
-<p>The demo runs the whole pipeline on all 140 shots and counts how often each interval contains
-the answer. It resamples at the tracker's noise as the data header gives it (3.07&nbsp;cm vertical
-and 2.84&nbsp;cm horizontal), which is larger than the residual scatter. At ten frames its
-median 90% interval is 137&nbsp;cm wide. The diagonal is what the stated level promises.</p>
+<p>Your pack has about two dozen whole arcs, and only some of them come down through rim height
+untouched (8 of 24 in the example pack). Eight shots are too few to check a 90% claim. If the claim
+were exactly true, 8 shots would still show 6 or fewer inside about one time in five. With 391 shots
+and a true 90%, the count inside would land between 342 and 361 nine times in ten, so a count well
+outside that range likely means the claim is wrong. (You can find these chances by simulation. Draw
+8 shots that each land inside with a chance of 0.9, count how many do, and repeat many times. The
+optional section says where the exact numbers come from.) This is why the page counts on the training
+set. The count in your report is still worth making, and it is a good idea to say how many shots it
+comes from.</p>
+
+<h2 id="the-count">58% Along the Line, 90% Across It</h2>
+
+<p>On the 391 shots, the real crossing falls inside the left/right interval on 354, or 90.5%. The
+misses split 20 to the left and 17 to the right. This is inside the 342 to 361 a true 90% would give,
+so across the line the intervals hold their level. Along the line the real crossing falls inside the
+long/short interval on 226, or 57.8%. The intervals are 69&nbsp;cm wide (the median), so most misses
+are not near things. Of the 165 misses, 157 are balls that came down short of their interval and 8 are
+balls that came down past it.</p>
 
 <cg-demo case="coverage"></cg-demo>
-<div class="source measured"><span class="tag">Measured</span><span>The first 21 frames from release of 140 three-point shots, drawn from the same curated set. SportVU optical tracking, 2015&ndash;16 NBA season, 25&nbsp;Hz, via <a href="https://github.com/linouk23/NBA-Player-Movements" target="_blank" rel="noopener">linouk23/NBA-Player-Movements</a>, with play-by-play joined from <a href="https://github.com/shufinskiy/nba_data" target="_blank" rel="noopener">shufinskiy/nba_data</a>. The selection, windowing and unit conversion are this course&rsquo;s own.</span></div>
 
-<p>Against a claimed 90% the intervals cover about <strong>51%</strong>, and against a claimed 50%
-they cover <strong>6%</strong>. Every level is short, and the shortfall is worst where the claim
-is weakest, which is the opposite of what a merely noisy estimate would typically do.</p>
+<p>The demo draws every interval as a thin bar, measured from where that ball came down, so
+the zero line is the real crossing for every shot. A green bar crosses the zero line and contains the
+crossing, and a red bar misses it. With gravity only and the direction set to long or short, most red
+bars sit above the line, as intervals that lie long of the ball. Set the direction to left or right and
+the bars center on the line. The demo reruns each fit 200 times where the page used 1000, so its counts
+can differ from these by a few shots.</p>
 
-<p>Cutting closer to release makes it worse. At seven frames a claimed 90% covers 18% of the 140
-shots, with a median interval about 7.5&nbsp;m wide. What is held fixed changes the count as well.
-Holding gravity at 9.81&nbsp;m/s&sup2; (which the demo does not do) raises the coverage of a claimed
-90% at seven frames to 69%, with a median interval 45&nbsp;cm wide (measured separately over the
-same 140 shots, 60 resamples each). That is much closer to the claim and still short of it, and 43
-of its 44 failures still fall below the interval.</p>
+<h2 id="drag">Short Misses Point to Drag, Which Raises the Count to 73%</h2>
 
-<h2 id="the-two-obvious-repairs">Two Repairs</h2>
+<p>Misses from noise alone usually fall on either side about equally, as they do across the line.
+Misses that pile up on one side usually mean the predictions are off in one direction. Here it is the
+direction <a href="from-a-rate-to-a-trajectory.html">week 9</a> found. The parabola is the path of a
+ball with gravity and nothing else. The real ball also feels drag, which slows it across the floor
+all the way to the hoop, so it likely comes down shorter than the parabola says. The median ball came
+down 26&nbsp;cm short of the parabola's prediction. Drag acts against the velocity, so it slows the
+ball along its path across the floor without turning it. That moves the crossing back toward the
+shooter, but it favors neither side, and across the line the median ball came down 0.2&nbsp;cm from the
+prediction.</p>
 
-<p><strong>Use a better noise estimate.</strong> The residual scatter of a ten-frame height fit
-has a median of 1.7&nbsp;cm across the 140 shots (2.1&nbsp;cm when the sum of squares is divided by
-seven), while the header gives the tracker's vertical noise as 3.07&nbsp;cm. Three free parameters
-fitted to ten frames with independent noise shrink the residual scatter to about &radic;0.7, or
-0.84, of the noise. That would be about 2.6&nbsp;cm here, so the fit alone likely accounts for only
-part of the gap. Replacing the residual scatter with the header's values widens the median interval from
-93&nbsp;cm (109&nbsp;cm with the divisor of seven) to 137&nbsp;cm. Coverage stays near half, going
-from 49% (54%) to 51% (the residual-scatter runs measured separately over the same 140 shots, with
-the demo's 60 resamples each).</p>
+<p>Week 9 is why we looked along the line, though the misses could still have come out even, or
+long, once drag is put in. Take the same fit of the same 7 frames. Its fitted
+velocity is the average over those frames, which is the velocity at their middle, so start from the
+position and velocity at the middle (as <a href="propagating-by-resampling.html">Resampling</a> does)
+and step gravity plus drag down to rim height. The drag constant is <em>k</em>&nbsp;=&nbsp;0.016 per
+meter, as in week 9, so drag slows the ball by <em>k</em> times its speed squared (in m/s&sup2;). Rerun
+it with noise as before. Along the line, the count inside rises from 226 to 286 (73.1%), and the misses
+flip: 30 short and 75 long, with the median ball 10.5&nbsp;cm long of the prediction. Across the line
+the count barely changes (352, or 90.0%).</p>
 
-<p><strong>Widen the interval.</strong> Raise the assumed noise further and coverage falls,
-and at four times the measured noise a claimed 90% interval covers
-<strong>12%</strong>.</p>
+<p>Drag of this size, stepped this way, likely slows the ball too much on these shots, though spin, the
+starting state or the choice of line could also push the misses long. Drag is likely part of what the
+parabola leaves out, and something else may still be missing. A count of 286 is below 342, the low end
+of what a true 90% would give. Finding what pushes the misses long would take another check (a smaller
+<em>k</em>, say, tested on shots held back from choosing it).</p>
 
-<table class="data">
-  <tr><th class="num">noise assumed</th><th class="num">coverage of a claimed 90%</th></tr>
-  <tr><td class="num">&times;1, as measured</td><td class="num">51%</td></tr>
-  <tr><td class="num">&times;2</td><td class="num">31%</td></tr>
-  <tr><td class="num">&times;4</td><td class="num">12%</td></tr>
-  <tr><td class="num">&times;6</td><td class="num">6%</td></tr>
-</table>
+<h2 id="widening">Doubled Noise Reaches 90.8% With the Misses Still Short</h2>
 
-<h2 id="every-failure-falls-on-the-same-side">One-Sided Failures</h2>
+<p>When the count comes out short, you may be tempted to widen the interval until the count comes out
+right. Doubling the noise in the reruns, with gravity only, raises the count along the line to 355 of
+391 (90.8%). The intervals are now 138&nbsp;cm wide, and the misses are 34 short and 2 long, so the
+intervals are still placed long of the ball and are now wide enough to cover that error. Across the line the
+same doubling gives 98.7%, more than the claim calls for. A count that matches the level is needed,
+though it is also a good idea to check which side the misses fall on, and to fix what the model leaves
+out before reaching for a bigger noise.</p>
 
-<p>The readout that explains the table is the one counting which side the failures fall on.
-<strong>Not one of them is above the interval.</strong> At the measured noise, 68 of 140 answers
-lie below the lower bound and none lie above it. The obvious diagnosis is that the interval is
-too narrow, though the one-sided failures say it is in the wrong place.</p>
+<h2 id="what-the-count-assumes">Shots, Crossings, Directions and Pooling Behind the Count</h2>
 
-<p>The quantity reported is a <em>distance</em> from the center of the hoop, and a distance cannot
-be negative. Perturbing the frames moves the predicted crossing point in some direction, and most
-directions increase its distance from a point it was already near. As a result the resampled distribution
-is pushed away from zero, and its 5th percentile, the lower bound, rises with the noise. The
-median lower bound is 15&nbsp;cm at the measured noise and rises with it, while the median
-answer stays at 16&nbsp;cm. Widening the assumed noise walks the interval off the answer.</p>
+<p>The count rests on four choices, and each is worth saying in a report.</p>
 
-<div class="aside">
-  <span class="label">The shape of a reported quantity</span>
-  <p>The one-sided failures would not happen if the pipeline reported the crossing <em>point</em> and the interval
-were a region in the plane. The bias arrives with the decision to summarize a two-dimensional
-position as one non-negative number, and that choice is made for good reasons, since it is the
-quantity anyone cares about. Its cost only shows when coverage is counted.</p>
-</div>
+<ul class="plain">
+  <li><strong>Shots that hold near &minus;9.81&nbsp;m/s&sup2; to rim height.</strong> A shot is left out when its vertical acceleration leaves the
+  band within 5&nbsp;m/s&sup2; of &minus;9.81 for 4 frames in a row before rim height (the acceleration at
+  a frame is twice the curvature of a parabola through the 9 frames around it). That most often means
+  the ball hit the rim or the backboard, though a stretch of bad tracking can do it too.</li>
+  <li><strong>A crossing that is itself modeled, with its own error.</strong> The crossing this page calls
+  real is read off the frames with a model of where the ball went between them: a straight line
+  between the frames either side of rim height. Over one 40&nbsp;ms frame the ball's path bows about
+  2&nbsp;mm from that line, and the two frames carry the tracker's few centimeters of noise. The frame
+  below rim height is also often taken after the ball meets the net or the rim, just as it passes rim
+  height. On made shots the median speed across the floor is about 5.7&nbsp;m/s between earlier frames
+  and 3.5&nbsp;m/s between the last frame above rim height and the first below, so the line likely puts
+  the crossing a few centimeters short. Reading the crossing from
+  the last five frames above rim height instead (a parabola with <em>g</em> held, carried down to rim
+  height) raises the count along the line from 226 to 250 (63.9%), still well below 342, with 132 of
+  the 141 misses still short. Across the line it gives 358 (91.6%). That reading is a model too, so
+  the counts likely carry a few shots of error from the crossing itself, and both readings stay well
+  below 342.</li>
+  <li><strong>Directions measured from the first fitted frame to the hoop.</strong> Long/short and
+  left/right are measured from the line between the recorded first fitted frame and the hoop, and every
+  rerun keeps that line fixed. Intervals built the same way in the court's own x and y cover 63.4% and
+  81.1% of the 391 shots, with the misses about even on both sides (68 below and 75 above in x). Shots
+  head toward both hoops, so a ball that came down short is a miss below in x on one shot and above in x
+  on another, and the drag signal cancels out. A box built from the two 90% intervals, one in each
+  direction, holds the ball on fewer shots than either interval alone.</li>
+  <li><strong>One method for every shooter and spot.</strong> One count over all of them assumes one method
+  should hold on every shooter and every spot on the floor.</li>
+</ul>
 
-<h2 id="resampling-propagates-only-what-it-was-given">Unmodeled Error Sources</h2>
+<h2 id="in-code">Counting Inside, Below and Above in Code</h2>
 
-<p>Resampling propagates the uncertainty of the source it is given, and nothing else. This pipeline
-was handed the tracking noise, so that is what it propagated. It was not told that a parabola
-ignores air resistance, and the data say the omission is real. Fitting gravity freely across
-these shots returns a median of <strong>9.49&nbsp;m/s&sup2;</strong> against a true 9.81, which
-is most likely drag showing up as a deficit in the fitted curvature. It was never told that the release
-frame was chosen and not measured, nor that the answer it is scored against is itself a fit with
-its own uncertainty of about 2.3&nbsp;cm. Every one of those is an error source the interval
-never saw, so the interval cannot include them, and coverage is what makes their absence
-visible. The gap between 90% claimed and 51% achieved is a measure of what the analysis left
-out or got wrong, and it is measurable without knowing what those things are. A method that is
-51% correct when it claims 90% and one that is 88% correct carry the same label, so only a
-coverage check tells them apart.</p>
-
-<h2 id="in-code">In Code</h2>
-
-<p>The coverage check itself. It takes a procedure that returns a value and an interval, and a way
-to generate cases whose answers are known, and then it counts.</p>
+<p>The function below takes the low and high ends of each interval and where each ball came down, all
+in the same direction (long/short, say), and counts the crossings inside, below and above.</p>
 
 <div class="codetabs" id="code1">
   <div class="tabs" role="tablist">
@@ -1050,106 +1084,145 @@ to generate cases whose answers are known, and then it counts.</p>
     <button role="tab" data-lang="matlab" aria-selected="false">MATLAB</button>
     <button role="tab" data-lang="js" aria-selected="false">JavaScript</button>
   </div>
-  <pre data-lang="python" data-notes="1|procedure(case) returns (value, half_width), and make_case() returns (case, truth). n and level have defaults.;2|Counts the trials whose interval contained the truth.;6|One trial: build a case whose answer is known, then run the procedure on it.;10|A trial is a hit when the truth lies within half of the value.;13|sorted gives the widths in order, and the one at position n // 2 is the middle one (for an even n, the upper of the two middle values).;14|Report the measured rate beside the claimed one, never the rate alone. The result is a dictionary ([Dictionaries](py-dicts.html)).">def coverage(procedure, make_case, n=1000, level=0.90):
-    hits = 0
+  <pre data-lang="python" data-notes="1|lows and highs are the ends of each shot's interval, seen is where each ball really came down, in the same order. level is the claim, 90% unless you pass another.;2|The number of shots checked.;8|Below the low end means short of the interval (or left of it, across the line).;10|Above the high end means past it (or to the right).;12|Every shot that is not below or above is inside.;13|sorted gives the widths in order, and the one at position n // 2 is the middle one (for an even n, the upper of the two middle values).;14|Report the measured share beside the claimed level, with the two sides, never the share alone. The result is a dictionary ([Dictionaries](py-dicts.html)).">def coverage(lows, highs, seen, level=0.90):
+    n = len(seen)
+    below = 0
+    above = 0
     widths = []
-
-    for k in range(n):
-        case, truth = make_case()
-        value, half = procedure(case)
-        widths.append(half)
-
-        if abs(value - truth) &lt;= half:
-            hits = hits + 1
-
-    median_half_width = sorted(widths)[n // 2]
-    return {'claimed': level, 'measured': hits / n,
-            'median_half_width': median_half_width}</pre>
-  <pre data-lang="matlab" hidden data-notes="1|procedure is a handle returning [value, half], and makeCase returns [case, truth].;6|One trial on a case whose answer is known.;9|A trial is a hit when the truth lies within half of the value.;14|Report the measured rate beside the claimed one." data-notes="14|sort puts the widths in order, and the one at position floor(n/2) + 1 is the middle one, as in the Python (median would average the two middle values for an even n).">function r = coverage(procedure, makeCase, n, level)
-    hits   = 0;
+    for i in range(n):
+        widths.append(highs[i] - lows[i])
+        if seen[i] &lt; lows[i]:
+            below = below + 1
+        if seen[i] &gt; highs[i]:
+            above = above + 1
+    inside = n - below - above
+    median_width = sorted(widths)[n // 2]
+    return {'claimed': level, 'measured': inside / n, 'below': below,
+            'above': above, 'median_width': median_width}</pre>
+  <pre data-lang="matlab" hidden data-notes="1|lows, highs and seen are vectors in the same order: the ends of each shot's interval and where each ball really came down.;8|Below the low end means short of the interval (or left of it).;11|Above the high end means past it (or to the right).;15|Every shot that is not below or above is inside.;16|sort puts the widths in order, and the one at position floor(n/2) + 1 is the middle one, as in the Python (median would average the two middle values for an even n).;17|Report the measured share beside the claimed level, with the two sides.">function r = coverage(lows, highs, seen, level)
+    n      = numel(seen);
+    below  = 0;
+    above  = 0;
     widths = zeros(n, 1);
-
-    for k = 1:n
-        [c, truth]    = makeCase();
-        [value, half] = procedure(c);
-        widths(k)     = half;
-        if abs(value - truth) &lt;= half
-            hits = hits + 1;
+    for i = 1:n
+        widths(i) = highs(i) - lows(i);
+        if seen(i) &lt; lows(i)
+            below = below + 1;
+        end
+        if seen(i) &gt; highs(i)
+            above = above + 1;
         end
     end
-
+    inside = n - below - above;
     w = sort(widths);
-    r.claimed         = level;
-    r.measured        = hits / n;
-    r.medianHalfWidth = w(floor(n/2) + 1);
+    r.claimed     = level;
+    r.measured    = inside / n;
+    r.below       = below;
+    r.above       = above;
+    r.medianWidth = w(floor(n/2) + 1);
 end</pre>
-  <pre data-lang="js" hidden data-notes="1|procedure(c) returns {value, half}, and makeCase() returns {c, truth}.;6|One trial on a case whose answer is known.;9|A trial is a hit when the truth lies within half of the value.;16|Report the measured rate beside the claimed one.">function coverage(procedure, makeCase, n = 1000, level = 0.90) {
-  let hits = 0;
+  <pre data-lang="js" hidden data-notes="1|lows, highs and seen are arrays in the same order: the ends of each shot's interval and where each ball really came down.;7|Below the low end means short of the interval (or left of it).;8|Above the high end means past it (or to the right).;10|Every shot that is not below or above is inside.;12|Report the measured share beside the claimed level, with the two sides.">function coverage(lows, highs, seen, level = 0.90) {
+  const n = seen.length;
+  let below = 0, above = 0;
   const widths = [];
-
-  for (let k = 0; k &lt; n; k++) {
-    const trial = makeCase();
-    const result = procedure(trial.c);
-    widths.push(result.half);
-    if (Math.abs(result.value - trial.truth) &lt;= result.half) {
-      hits = hits + 1;
-    }
+  for (let i = 0; i &lt; n; i++) {
+    widths.push(highs[i] - lows[i]);
+    if (seen[i] &lt; lows[i]) below = below + 1;
+    if (seen[i] &gt; highs[i]) above = above + 1;
   }
-
+  const inside = n - below - above;
   widths.sort(function (a, b) { return a - b; });
-  const median = widths[Math.floor(n / 2)];
-  return {claimed: level, measured: hits / n, medianHalfWidth: median};
+  return {claimed: level, measured: inside / n, below: below, above: above,
+          medianWidth: widths[Math.floor(n / 2)]};
 }</pre>
   <div class="code-hint">Hover over a highlighted line, or tap it, for a description of what it does.</div>
 </div>
 
-<p>Nothing in it is specific to this problem. It needs a procedure that reports an interval and a
-supply of cases whose answers are known, which is why coverage may be checked on any pipeline
-that reports an uncertainty.</p>
+<p>Nothing in it is specific to the shot. It needs intervals and the real answers for the same cases,
+which is why coverage can be checked on any analysis that reports an interval, as long as some of its
+cases can be checked against what really happened.</p>
 
 <div class="check">
   <span class="label">Check</span>
   <ol>
-    <li>You report a 95% interval and check it on 200 cases with known answers. The truth falls
-    inside 96 times. What is the coverage, and what would you change about the report?
-    <details class="ans"><summary><span>Answer</span></summary><div class="body"><p><strong>The coverage is 48%</strong>, 96 out of 200, against a claimed 95%. What to change:
-<strong>stop calling it a 95% interval.</strong> The measured number is 48%, that is now the
-honest label, and it is more useful than the nominal one because it was checked. What not to do
-is reach for a multiplier. Widening the interval until the count comes out right treats the
-symptom, and the measurement on this page shows why that can fail. If the failures are all on one
-side, the interval is misplaced and not merely too narrow, and inflating it can make coverage
-worse. Report both numbers, then look at <em>where</em> the 104 failures fell. All on one
-side is a bias and points at something unmodeled. Split evenly is a width problem, and then the
-shortfall is telling you how much of your uncertainty the procedure never saw.</p></div></details></li>
-    <li>A colleague argues their interval must be right because their residuals are very small.
-    Using the measurements on this page, say in one sentence what is wrong with that argument.
-    <details class="ans"><summary><span>Answer</span></summary><div class="body"><p>Small residuals say the model reproduces the data it was fitted to, and this page shows
-intervals built from the residual scatter covering about half of what they claim, so the
-argument uses a measure of fit as though it were a measure of error. The residual is measured
-against data you have, and the error against a truth you do not. In fact a model with enough
-parameters absorbs the noise, so its residuals shrink <em>and</em> the
-interval built from them narrows, so the fit that looks best by this argument is likely the one
-whose interval is most over-confident.</p></div></details></li>
-    <li>You have no cases with known answers. Name one way you could still obtain a set of cases
-    on
-    which coverage is checkable.
-    <details class="ans"><summary><span>Answer</span></summary><div class="body"><p><strong>Hold data back.</strong> Fit on part of what you have and treat the rest as unknown. The
-held-out values are known to you and not to the procedure, which is all coverage needs. This needs
-no new measurements. Three others, roughly from most to least costly:</p>
-     <ul>
-     <li><strong>Measure a subset better.</strong> A slower, more accurate instrument on twenty
-     cases gives twenty references good enough to check against.</li>
-     <li><strong>Use repeats.</strong> Where the same quantity has been measured several times,
-     the spread across repeats is an independently checkable statement about the uncertainty.</li>
-     <li><strong>Simulate.</strong> Generate cases from a model whose truth you set, and run the
-     whole pipeline on them. Cheap and unlimited, and it checks the pipeline against your
-     model and not against the world, so it catches an interval that is wrong arithmetically
-     and not one that is wrong physically.</li>
-     </ul>
-     <p>The first three are checks against reality. The fourth is a check against your assumptions,
-which is still useful as long as it is reported as one.</p></div></details></li>
+    <li>Your 90% intervals contain the real crossing on 6 of the 8 whole arcs in your pack that come
+    down untouched. Bob asks whether that means your 90% is really 75%. What do you tell him?
+    <details class="ans"><summary><span>Answer</span></summary><div class="body"><p><strong>Eight
+shots cannot settle it.</strong> If the 90% were exactly true, 8 shots would show exactly 6 inside about
+one time in seven (and 6 or fewer about one time in five). If the true rate were 75%, exactly 6 would
+come up about one time in three. A count of 6 is common under either rate, so it does not tell them
+apart. Report the count with the number of shots it comes from, and say which side the two misses fell
+on. Two misses on the short side would fit what the 391 training shots show, a parabola that carries
+the ball too far, though two misses cannot show it by themselves.</p></div></details></li>
+    <li>Across the line to the hoop the intervals cover 90.5% of the 391 shots, and along it 57.8%. The
+    same fit and the same noise made both. Why does one direction hold its level and the other not?
+    <details class="ans"><summary><span>Answer</span></summary><div class="body"><p>The reruns vary the
+tracking noise and nothing else, so the interval is likely right only if noise is the main thing wrong
+with the prediction. Across the line that holds. Drag slows the ball without turning it, and the misses
+split 20 left and 17 right. Along the line the parabola leaves out drag, so most predictions carry the
+ball too far (a median of 26&nbsp;cm), and 157 of the 165 misses are balls that came down short. The
+tracking noise is the same in both directions, though only the long/short prediction carries the drag
+error.</p></div></details></li>
+    <li>A classmate doubles the noise in the reruns and gets 90.8% along the line. They report the
+    interval as 90%. What would you check before agreeing?
+    <details class="ans"><summary><span>Answer</span></summary><div class="body"><p><strong>Which
+side the misses fall on, and what the doubling does across the line.</strong> At double the noise the
+misses along the line are still 34 short and 2 long, so the intervals are still placed long and are now
+wide enough (138&nbsp;cm) to cover that error. Across the line the same doubling covers 98.7%, so those intervals
+are wider than 90% needs. The count likely matches the level because the extra width covers intervals
+that sit in the wrong place. Adding drag moves the intervals much closer (the median ball comes down
+10.5&nbsp;cm long of the prediction in place of 26&nbsp;cm short), so it is likely the better repair to
+report, along with its count of 73% and the side its misses fall on.</p></div></details></li>
   </ol>
 </div>
+
+<h2 id="optional">Rim Hits, Fitted Answers and Distances (Optional)</h2>
+
+<p>This section is optional. It covers three choices behind the counts above, a fitted gravity that
+drag does not explain, and where the chances for 8 and 391 shots come from.</p>
+
+<p id="shots-left-out"><strong>Leaving out the rim hits does not by itself make the misses short.</strong>
+The check uses only the 391 shots that come down through rim height before touching anything, and that
+is not a random choice of shots. A ball that comes down long tends to hit the back of the rim or the
+backboard first, so long shots are more likely to be left out. This choice would likely push the misses
+toward the short side for any model. The drag model, run on the same 391 shots, has misses that lean the
+other way (30 short, 75 long), so the choice of shots does not by itself make the misses short. Most of
+the parabola's lean (157 short, 8 long) likely comes from the model itself.</p>
+
+<p id="free-gravity"><strong>A free-fitted gravity of 9.53&nbsp;m/s&sup2; is not drag.</strong> Fit a
+parabola to each shot's whole free flight with gravity fitted as a third number, in place of holding it
+at 9.81, and the gravity it finds is a median of 9.53&nbsp;m/s&sup2;, below 9.81 on 346 of the 391 shots.
+Drag would likely push that number the other way. A ball stepped with drag at <em>k</em>&nbsp;=&nbsp;0.016,
+launched at about 8.8&nbsp;m/s and 42 to 47&deg; up (close to these shots) and fitted the same way, gives 9.93 to 10.07&nbsp;m/s&sup2;, because drag adds to
+gravity while the ball rises, and the rise is the longer part of these flights. What lowers the fitted
+gravity on the tracked shots is not settled here.</p>
+
+<p id="checking-against-a-fit"><strong>Checking against a fitted parabola raises the count to
+296.</strong> Where the ball hits something first, the crossing cannot be read off the frames, and the
+assignment&nbsp;8 example report checks against a parabola fitted to the whole free flight. That answer
+is a parabola too, so it shares the drag error. On the 391 shots it comes down a median 9.6&nbsp;cm past
+the real crossing, and checked against it the long/short count is 296 in place of 226. So checking
+against a fitted answer may make the intervals look better than they are.</p>
+
+<p id="distance-from-the-hoop-center"><strong>A distance from the hoop center pushes the low end
+up.</strong> The memo in the example reports gives one number for each shot, how far from the hoop
+center the ball comes down. A distance cannot go below zero. Noise moves a rerun's crossing in some
+direction, and most directions take it further from a point it was already near, so the reruns'
+distances are pushed outward and the interval's low end rises. On the 391 shots the median low end is
+11.6&nbsp;cm and the median real distance is 9.5&nbsp;cm. The real distance falls inside on 164 shots,
+below the interval on 224 and above it on 3. Some of the misses below are likely drag and some the
+floor at zero, and the one number cannot separate the two. The signed long/short and left/right pair
+can, which is one reason to report it.</p>
+
+<p id="counting-chances"><strong>The chance of each count comes from a binomial count.</strong> If each
+shot lands inside with a chance of 0.9, independently, the chance that exactly <em>m</em> of <em>n</em>
+shots land inside is the number of ways to choose which <em>m</em> they are, times 0.9<sup><em>m</em></sup>
+for those inside and 0.1<sup><em>n</em>&minus;<em>m</em></sup> for those outside. Adding these chances up
+gives 18.7% for 6 or fewer of 8, and 90.8% for 342 to 361 of 391.</p>
+
+<p>The numbers on this page come from <code>lectures/coverage_real_shots.py</code> in the course
+repository, which follows the assignment&nbsp;8 example program's rules and writes the file the demo
+reads.</p>
 
 <h2 id="terms-used-on-this-page">Terms Used on This Page</h2>
 
@@ -1158,9 +1231,9 @@ page is listed here.</p>
 
 <dl class="glossary"></dl>
 
-<p class="deeper">Go deeper: <a href="workbench.html?tool=spread">the workbench</a>. perturb a
-record many times and watch the distribution of whatever you report from it. This is where an
-interval comes from when no formula gives one.</p>
+<p class="deeper">Go deeper: <a href="workbench.html?tool=spread">the workbench</a>. Perturb a
+record many times and watch the distribution of whatever you report from it. The workbench builds an
+interval this way when there is no formula for one.</p>
 
   </main>
 
@@ -1177,11 +1250,11 @@ interval comes from when no formula gives one.</p>
   </script>
   
 
-  <script type="module" src="js/bundle/coverage.js?v=20261113083220"></script>
+  <script type="module" src="js/bundle/coverage.js?v=20261127134427"></script>
   
 
   <footer class="site-footer">
-    <span>Computational Physical Modeling · Climbing Giants · This page co-authored with Claude.<br>Except where noted, licensed under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a>.<br>Last modified <time datetime="2026-11-09">November 9, 2026</time>.</span>
+    <span>Computational Physical Modeling · Climbing Giants · This page co-authored with Claude.<br>Except where noted, licensed under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a>.<br>Last modified <time datetime="2026-11-26">November 26, 2026</time>.</span>
     <button type="button" class="report-btn" id="report-open-footer">Report a problem ✉</button>
   </footer>
   <dialog class="report-modal" id="report-modal" aria-labelledby="report-modal-title">
