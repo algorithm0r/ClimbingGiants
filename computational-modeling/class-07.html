@@ -6,8 +6,8 @@
 <title>Class 7</title>
 
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
-<link rel="stylesheet" href="css/blocks.css?v=20261127134427">
-<link rel="stylesheet" href="css/demos.css?v=20261127134427">
+<link rel="stylesheet" href="css/blocks.css?v=20261129220226">
+<link rel="stylesheet" href="css/demos.css?v=20261129220226">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
         onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}]})"></script>
@@ -691,7 +691,8 @@ body.inclass .deck-slide.fitting{display:flex; visibility:hidden}
      Teaching/TME 310 - Computational Modelling/in-class/class-07/drag_a7.py ("drag |"), which reproduces
      the example notebook (pipeline/examples/a08.py) on the example pack's 24 training arcs (325 left out).
      The figures are data/img/class07/c7-*.svg. Styles copied from class-06 (c6vc = centered, c6even =
-     sized for a laptop projecting full screen at 1280 x 720). The opening half is not written yet. -->
+     sized for a laptop projecting full screen at 1280 x 720). Opening (2026-11-29): four of Chris's live simulations on GitHub Pages and the slope lab, then the
+     method half: eight steps, with the data compared only at the end. -->
 
 <style>
 body.inclass .deck-slide.point.c6mid{justify-content:center}
@@ -777,6 +778,39 @@ body.inclass .deck-slide.point.compact.c6even:not(.part) .say{font-size:1.15em; 
 .deck-slide.c6even pre.c6code{font-size:.86em}
 </style>
 
+<style>
+/* class 7 additions: sim screenshots, two code blocks side by side, one-card votes, centered request list */
+.deck-slide img.c7shot{display:block; margin:0 auto; max-width:94%; max-height:45vh; border-radius:6px;
+  box-shadow:0 1px 8px rgba(0,0,0,.28)}
+.deck-slide .c7link{text-align:center; margin:1.2vh auto 0; font-size:.9em}
+.deck-slide .c7link a{font-family:"SF Mono",Consolas,monospace; font-size:.85em}
+.deck-slide .c7two{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:2vw; width:96%; margin:1.6vh auto 0; text-align:left}
+.deck-slide .c7two pre.c6code{width:auto; max-width:none; margin:0; font-size:.74em}
+.deck-slide .c7two .cap{font-size:.75em; font-weight:700; letter-spacing:.06em; text-transform:uppercase;
+  color:var(--warm-gray); text-align:center; margin-bottom:.6vh}
+.deck-slide .pcards.c1.c7vote{max-width:56%; margin:2vh auto 0}
+.deck-slide ul.c6pts.c7center{text-align:center; list-style:none}
+.deck-slide ol.c6road.c7road{font-size:1em}
+/* drag diagrams, from lecture 24's free-body and direction slides (.fbd there) */
+.deck-slide .c7fbd{display:block; width:100%; height:auto; max-height:34vh; margin:0 auto}
+.deck-slide .c7fbd text{font-family:inherit; font-size:18px; fill:var(--warm-gray)}
+.deck-slide .c7fbd .c7lab{font-size:18px; color:#2f2a24; height:100%; display:flex; align-items:center; white-space:nowrap}
+.deck-slide .c7fbd text.fcap{font-size:15px; font-weight:400; text-transform:none; letter-spacing:0}
+.deck-slide.c6even .work.c6eq.c7small{font-size:.6em !important; margin-top:1vh}
+.deck-slide .c7fbd .ball{fill:#f3e2c2; stroke:#b8860b; stroke-width:1.4}
+.deck-slide .c7fbd .v{stroke:#9b9384; stroke-width:1.6; stroke-dasharray:5 3}
+.deck-slide .c7fbd .g{stroke:#5F7038; stroke-width:2.4}
+.deck-slide .c7fbd .d{stroke:#8A6508; stroke-width:2.4}
+.deck-slide .c7fbd .s{stroke:#2f2a24; stroke-width:2}
+.deck-slide .c7fbd text.g{fill:#5F7038; stroke:none}
+.deck-slide .c7fbd text.d{fill:#8A6508; stroke:none}
+.deck-slide .c7two.c7diag{align-items:center; margin-top:.6vh}
+</style>
+
+<section class="deck-slide arrive">
+  <img src="data/img/f4f/f4f-08.png?v=20261129220226" width="1920" height="1080"
+       alt="Mindfulness practice. As you wait for class to begin, consider this invitation to practice the 3 Centers Check. Start by pausing and taking a few breaths in and out slowly, then observe. 1. Mind: What is on your mind right now? What thoughts are present? 2. Body: How does your body feel? Any tension? Discomfort? Need a sip of water or a stretch? 3. Heart: How do you feel? What are a few words to describe your general feeling right now? End by taking a few more breaths in and out as you prepare for class to begin. Beside it, a photo of a student reading in a cherry tree.">
+</section>
 
 <section class="deck-slide part">
   <div class="head">
@@ -785,95 +819,318 @@ body.inclass .deck-slide.point.compact.c6even:not(.part) .say{font-size:1.15em; 
   </div>
 </section>
 
-<!-- ============================================================ Assignment 7: Bob's request (assign-08.html) -->
+<!-- ============================================================ what time stepping can do
+     Facts checked in each repo's code 2026-11-29:
+     ThreeBodies circle.js move() then update(): x += v*dt, then v += G m / d^2 * dt; util.js STEP 1/60 s (forward Euler).
+     Disk-Accretion params.js: 10,000 planetesimals (scenario text), integrator 'leapfrog' (fixed-step KDK, dt 0.01) or
+       'hybrid' (Kepler drift + resolved encounters, "~2.4x the cost").
+     Traffic-Sim params.js dt 0.05 s; world.js integratePass: vNew = v + acc*dt, x += (v + vNew)/2 * dt; IDM car following.
+     Physics-Sim (GitHub Pages, WebGPU, undergraduate research DEM): Presets > "T7b - bonded block drop + fracture, N~1200";
+     Simulation menu shows Quality 10000 ticks/s, timestep 0.00010 s; Space starts and stops. Image: frame about 11 s into a run in Playwright. -->
 <section class="deck-slide point compact c6vc c6even" data-fill="0.95">
   <div class="stage tight">
     <div class="head">
-      <p class="say">Bob wants <span class="term">drag</span> in the flight model, and he wants to know whether it was worth adding.</p>
+      <p class="say">Each moon moves along its velocity for 1/60 of a second, and then gravity <span class="term">changes the velocity</span>.</p>
     </div>
-    <p class="c6hint" style="margin-top:1vh">&ldquo;The ball is going nine meters a second through air. The flight model has no drag in it at all, which cannot be right. Put it in. There is no formula for the flight once it is there, so it will have to be stepped.&rdquo;</p>
-    <ul class="c6pts">
-      <li>The flight stepped both ways, with drag and without</li>
-      <li>The drag you used, and where the number comes from</li>
-      <li>The step you used, and evidence that the answer has stopped changing</li>
-      <li>Whether drag was worth adding, and the number that says so</li>
-    </ul>
-
+    <img class="c7shot" src="data/img/class07/sim-orbits.jpg?v=20261129220226"
+         alt="Three Bodies: a white planet at the center with several small moons, each trailing a red loop of its recent path. The loops cross and wobble because every moon also pulls on every other moon.">
+    <p class="c7link"><a href="https://algorithm0r.github.io/ThreeBodies/">algorithm0r.github.io/ThreeBodies</a></p>
   </div>
 </section>
 
 <section class="deck-slide point compact c6vc c6even" data-fill="0.95">
   <div class="stage tight">
     <div class="head">
-      <p class="say">Today we put drag in, check the stepper, and measure how much <span class="term">closer</span> drag lands.</p>
+      <p class="say">Stepped forward in small steps, 10,000 rocky bodies around a star collide, merge and grow into <span class="term">planets</span>.</p>
     </div>
-    <div class="pcards c4">
-      <div class="pcard"><span class="tag">step 1</span><b>How strong is drag?</b>
-        <span>The constant k, from the air and the ball.</span></div>
-      <div class="pcard"><span class="tag">step 2</span><b>What does the stepper carry?</b>
-        <span>Position and velocity, six numbers.</span></div>
-      <div class="pcard"><span class="tag">step 3</span><b>Where does it start?</b>
-        <span>A fit to the first half of the arc.</span></div>
-      <div class="pcard"><span class="tag">step 4</span><b>Does the stepper work?</b>
-        <span>With no drag it must give back the parabola.</span></div>
-      <div class="pcard"><span class="tag">step 5</span><b>Has the answer settled?</b>
-        <span>Halve the step until it stops changing.</span></div>
-      <div class="pcard"><span class="tag">step 6</span><b>Where does free flight end?</b>
-        <span>Before the rim or the backboard.</span></div>
-      <div class="pcard"><span class="tag">step 7</span><b>Does drag land closer?</b>
-        <span>One arc, then all 23.</span></div>
-      <div class="pcard"><span class="tag">step 8</span><b>Was it worth it?</b>
-        <span>The gain against the tracker&rsquo;s noise.</span></div>
-    </div>
-
+    <img class="c7shot" src="data/img/class07/sim-disk.jpg?v=20261129220226"
+         alt="Disk Accretion: a disk of thousands of small dots around a bright star, with plots of the bodies left and the largest body's mass growing over time.">
+    <p class="c6hint">The page lets you choose how to step: a fixed-step leapfrog that is fast, or a hybrid that follows close passes accurately at about 2.4 times the cost.</p>
+    <p class="c7link"><a href="https://algorithm0r.github.io/Disk-Accretion/">algorithm0r.github.io/Disk-Accretion</a></p>
   </div>
 </section>
 
+<section class="deck-slide point compact c6vc c6even" data-fill="0.95">
+  <div class="stage tight">
+    <div class="head">
+      <p class="say">Every 0.05&nbsp;s each car&rsquo;s speed changes with its acceleration, and queues form where the <span class="term">onramps</span> merge.</p>
+    </div>
+    <img class="c7shot" src="data/img/class07/sim-traffic.jpg?v=20261129220226"
+         alt="Traffic Sim: a six kilometer freeway loop folded into rows, with colored cars that are green at the speed limit and yellow or red where they slow and stop.">
+    <p class="c6hint">Each driver&rsquo;s acceleration comes from the gap to the car ahead and from a reaction time, and the jams come from those rules alone.</p>
+    <p class="c7link"><a href="https://algorithm0r.github.io/Traffic-Sim/">algorithm0r.github.io/Traffic-Sim</a></p>
+  </div>
+</section>
+
+<section class="deck-slide point compact c6vc c6even" data-fill="0.95">
+  <div class="stage tight">
+    <div class="head">
+      <p class="say">A bonded block of about 1,200 grains drops and <span class="term">breaks apart</span>, stepped every ten-thousandth of a second.</p>
+    </div>
+    <img class="c7shot" src="data/img/class07/sim-dem.jpg?v=20261129220226"
+         alt="Physics-Sim: a block made of round white grains has hit the floor of a box and broken into tilted chunks, with loose grains scattered around them and piled on the floor.">
+    <p class="c6hint">Each grain is pushed by its contacts and the bonds that hold it to its neighbors, and the graphics card steps all of them at once. The test cases are under Presets, and Space starts and stops a run.</p>
+    <p class="c7link"><a href="https://algorithm0r.github.io/Physics-Sim/">algorithm0r.github.io/Physics-Sim</a></p>
+  </div>
+</section>
+
+<section class="deck-slide point compact c6vc c6even" data-fill="0.95">
+  <div class="stage tight">
+    <div class="head">
+      <p class="say">Each of these is built on the same kind of loop: find the <span class="term">rate</span> from the state, then move the state forward a small step.</p>
+    </div>
+    <div class="c7two">
+      <div><p class="cap">Three Bodies, in JavaScript</p>
+<pre class="c6code">// move along the velocity
+this.x += this.velocity.x * dt;
+this.y += this.velocity.y * dt;
+// gravity changes the velocity
+this.velocity.x += ax * dt;
+this.velocity.y += ay * dt;</pre></div>
+      <div><p class="cap">Assignment 7, in Python</p>
+<pre class="c6code"># s = [x, y, z, vx, vy, vz]
+for i in range(n):
+    s = s + dt * rate(s, k)</pre></div>
+    </div>
+    <p class="c6hint">Both move the state by its rate times the step. Three Bodies updates the position and then the velocity, while ours updates all six numbers at once. Today we build ours for a basketball with drag.</p>
+  </div>
+</section>
+
+<!-- ============================================================ the break -->
+
+<section class="deck-slide part">
+  <div class="head">
+    <p class="course">TME 310 &middot; Computational Physical Modeling</p>
+    <p class="say">Break &middot; 10 minutes</p>
+  </div>
+</section>
+
+<!-- ============================================================ Assignment 7: the method (assign-08.html)
+     Every number from Teaching/TME 310 - Computational Modelling/in-class/class-07/drag_a7.py ("drag |"),
+     which reproduces the example notebook (pipeline/examples/a08.py) on the example pack's 24 training arcs
+     (325 left out). Figures are data/img/class07/c7-*.svg from the same script. -->
+<section class="deck-slide point">
+  <div class="head">
+    <p class="say">Bob wants <span class="term">drag</span> in the flight model, and he wants to know whether it was worth adding.</p>
+  </div>
+  <div class="stage tight">
+    <div class="pcards c3">
+      <div class="pcard"><span class="tag">the request</span><b>Bob, on the basketball</b>
+        <span><em>"The ball is going nine meters a second through air. The flight model has no drag in it at all, which cannot be right. Put it in. There is no formula for the flight once it is there, so it will have to be stepped. Run it on the whole arcs, where we can see where the ball actually went, and tell me whether it was worth doing."</em></span></div>
+      <div class="pcard gold"><span class="tag">Assignment 7</span><b>What Bob needs back</b>
+        <ul>
+          <li><b>The flight stepped</b> with drag and without</li>
+          <li><b>The drag you used</b>, and where it comes from</li>
+          <li><b>The step you used</b>, and evidence it has settled</li>
+          <li><b>Whether drag was worth it</b>, and the number</li>
+        </ul></div>
+      <div class="pcard"><span class="tag">before the next slide</span><b>What questions do you need to answer to better understand this problem?</b>
+        <span>With your group, list them.</span></div>
+    </div>
+    <p class="src">Today we work the problem on the example pack&rsquo;s 23 training arcs (arc 325 is left out, since part of its flight was filled in), the same records the example reports use.</p>
+  </div>
+</section>
+
+<!-- Reading the request. Quadratic drag has no closed-form 3-D solution; the training arcs are the whole
+     flights (24, 325 left out); the parabola of Assignments 5 and 6 holds gravity at 9.81. -->
 <section class="deck-slide point c6mid" data-nofit>
   <div class="head">
-    <p class="say">At nine meters a second, how strong is drag next to <span class="term">gravity</span>?</p>
-    <p class="sub">Step 1 of 8 &middot; How strong is drag?</p>
+    <p class="say">Each phrase in the request asks for something we have to <span class="term">work out</span> before we step.</p>
+    <p class="sub">Each phrase leaves out something we have to supply from the physics or the data.</p>
   </div>
   <div class="stage">
-    <div class="pcards c2">
-      <div class="pcard"><span class="tag">the ball</span><b>A size 7 basketball at 9&nbsp;m/s</b>
-        <span>Radius 0.1195&nbsp;m, mass 0.580 to 0.620&nbsp;kg, through air at 20&nbsp;&deg;C.</span></div>
-      <div class="pcard gold"><span class="tag">predict &middot; vote</span><b>Drag&rsquo;s pull, as a share of g</b>
-        <div class="vote">
-          <div><b>A</b>About 1%</div>
-          <div><b>B</b>About 10%</div>
-          <div><b>C</b>About the same as g</div>
-        </div></div>
+    <div class="c6stack">
+      <div class="c6layer c6cols"><span>The request says</span><span>What it takes to read it</span><span>What he means</span></div>
+      <div class="c6layer"><span class="lay">&ldquo;nine meters a second through air&rdquo;</span>
+        <span>Drag grows with the square of the speed, and a basketball is large for its mass.</span>
+        <span>Drag may matter at this speed, and the first job is to find <span class="term">how strong</span> it is.</span></div>
+      <div class="c6layer"><span class="lay">&ldquo;no drag in it at all&rdquo;</span>
+        <span>The parabola of Assignments 5 and 6 has gravity as its only force.</span>
+        <span>Add drag to the forces and keep <span class="term">gravity at 9.81</span>.</span></div>
+      <div class="c6layer"><span class="lay">&ldquo;it will have to be stepped&rdquo;</span>
+        <span>With drag the flight has no formula, so a program builds it a small step at a time.</span>
+        <span>Step the flight with <span class="term">Euler&rsquo;s method</span>, and show the step is small enough.</span></div>
+      <div class="c6layer"><span class="lay">&ldquo;the whole arcs, where we can see where the ball actually went&rdquo;</span>
+        <span>The training arcs hold the whole flight, from the hand to past the rim.</span>
+        <span>Start from part of each arc and score the <span class="term">frames it did not use</span>.</span></div>
+      <div class="c6layer"><span class="lay">&ldquo;whether it was worth doing&rdquo;</span>
+        <span>Drag costs more code, and C<sub>D</sub> is known only to a range.</span>
+        <span>Compare the misses with and without drag against the <span class="term">tracker&rsquo;s noise</span>.</span></div>
     </div>
   </div>
 </section>
 
-<!-- drag_a7.py: A = 0.0449 m^2; k = 0.0130 per m; high end 0.0186; at 9 m/s k v^2 = 1.055 m/s^2 = 0.108 g. Constants from the notes page State as a vector (Zhang et al. 2026 wind tunnel, FIBA equipment rules). -->
-<section class="deck-slide point compact c6vc c6even" data-fill="0.95">
+<section class="deck-slide point compact c6vc" data-fill="0.95">
   <div class="stage tight">
     <div class="head">
-      <p class="say">Drag pulls against the velocity with acceleration k&thinsp;|v|&thinsp;v, about <span class="term">a tenth of g</span> at 9&nbsp;m/s.</p>
+      <p class="say">Today we build the stepper, check it, and compare with the data <span class="term">only at the end</span>.</p>
     </div>
-    <div class="work c6eq">$$k = \frac{\rho\,C_D\,A}{2m} = \frac{1.20 \times 0.30 \times 0.0449}{2 \times 0.620} = 0.0130\ \text{per m}$$</div>
-    <div class="work c6eq">$$k\,v^2 = 0.0130 \times 9^2 = 1.05\ \text{m/s}^2 \approx 0.11\,g$$</div>
-    <p class="c6hint" style="margin-top:2vh">&rho; is air at 20&nbsp;&deg;C, C<sub>D</sub> = 0.30 is the low end of the wind-tunnel range, A = &pi; &times; 0.1195&sup2; from the header, and 0.620&nbsp;kg is the heaviest legal ball. The high end, C<sub>D</sub> = 0.40 and 0.580&nbsp;kg, gives k = 0.0186 per m.</p>
-
+    <div class="pcards c4">
+      <div class="pcard"><span class="tag">step 1</span><b>What does the stepper carry?</b>
+        <span>Position and velocity, six numbers.</span></div>
+      <div class="pcard"><span class="tag">step 2</span><b>How strong is drag?</b>
+        <span>The constant k, from the air and the ball.</span></div>
+      <div class="pcard"><span class="tag">step 3</span><b>Which frames are free flight?</b>
+        <span>From the release to 1&nbsp;m from the hoop.</span></div>
+      <div class="pcard"><span class="tag">step 4</span><b>Where does the stepper start?</b>
+        <span>A fit to the first half of the flight.</span></div>
+      <div class="pcard"><span class="tag">step 5</span><b>How does Euler step?</b>
+        <span>The state plus h times its rate.</span></div>
+      <div class="pcard"><span class="tag">step 6</span><b>Does the stepper work?</b>
+        <span>With no drag it should land on the parabola, closer as h shrinks.</span></div>
+      <div class="pcard"><span class="tag">step 7</span><b>Has the answer settled?</b>
+        <span>Halve h until the change is far under the noise.</span></div>
+      <div class="pcard"><span class="tag">step 8</span><b>Does drag land closer?</b>
+        <span>Before the hoop and at the crossing.</span></div>
+    </div>
   </div>
 </section>
 
 <section class="deck-slide point compact c6vc c6even" data-fill="0.95">
   <div class="stage tight">
     <div class="head">
-      <p class="say">Drag couples the three directions, so we step all <span class="term">six numbers</span> of the state together.</p>
-      <p class="sub">Step 2 of 8 &middot; What does the stepper carry?</p>
+      <p class="say">Drag depends on the velocity, so the stepper carries the position and the <span class="term">velocity</span> together.</p>
+    </div>
+    <div class="work c6eq">$$s = (x,\ y,\ z,\ v_x,\ v_y,\ v_z)$$</div>
+  </div>
+</section>
+
+<!-- ============================================================ what drag is
+     Diagrams from lecture 24 (the free-body slide and the drag-direction slide), redrawn without the
+     lecture's sizes (7.52 m/s, 0.90 m/s^2), since the next slide asks students to estimate drag's size.
+     The drag equation is lecture 24's, with this class's values (C_D range, A = pi 0.1195^2). -->
+<section class="deck-slide point compact c6vc c6even" data-fill="0.95">
+  <div class="stage tight">
+    <div class="head">
+      <p class="say">Air drag pushes back against the ball&rsquo;s motion, with a force that grows with the <span class="term">speed squared</span>.</p>
+    </div>
+    <div class="c7two c7diag">
+      <svg class="c7fbd" viewBox="0 0 440 236" role="img" aria-label="Free-body diagram of the ball moving up and away. Gravity points straight down. Drag points back along the line of motion. Arrows not to scale.">
+        <defs>
+          <marker id="c7-hv" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#9b9384"/></marker>
+          <marker id="c7-hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5F7038"/></marker>
+          <marker id="c7-hd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8A6508"/></marker>
+        </defs>
+        <line class="v" x1="212.1" y1="96.3" x2="317.7" y2="31.3" marker-end="url(#c7-hv)"/>
+        <line class="d" x1="167.9" y1="123.7" x2="138.1" y2="142.1" marker-end="url(#c7-hd)"/>
+        <line class="g" x1="190" y1="138" x2="190" y2="196" marker-end="url(#c7-hg)"/>
+        <circle class="ball" cx="190" cy="110" r="26"/>
+        <text x="318" y="20" text-anchor="middle">velocity</text>
+        <text class="d" x="134" y="166" text-anchor="end">drag</text>
+        <text class="g" x="202" y="186" text-anchor="start">gravity</text>
+        <text class="fcap" x="220" y="228" text-anchor="middle">not to scale</text>
+      </svg>
+      <svg class="c7fbd" viewBox="0 0 460 236" role="img" aria-label="The ball moving up and to the right. The velocity v is a long dashed arrow along the motion. The unit vector v over the size of v is a short black arrow of length 1 along the same line. Drag points the opposite way, back and down.">
+        <defs>
+          <marker id="c7-dv" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#9b9384"/></marker>
+          <marker id="c7-dd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8A6508"/></marker>
+          <marker id="c7-ds" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2f2a24"/></marker>
+        </defs>
+        <line class="v" x1="218.7" y1="98.4" x2="344.7" y2="20.7" marker-end="url(#c7-dv)"/>
+        <line class="s" x1="228" y1="110" x2="268" y2="85.3" marker-end="url(#c7-ds)"/>
+        <line class="d" x1="181.3" y1="121.6" x2="119.2" y2="159.9" marker-end="url(#c7-dd)"/>
+        <circle class="ball" cx="200" cy="110" r="22"/>
+        <text x="352" y="26" text-anchor="start"><tspan font-weight="bold">v</tspan></text>
+        <foreignObject x="270" y="62" width="190" height="64"><div xmlns="http://www.w3.org/1999/xhtml" class="c7lab">$\dfrac{\mathbf{v}}{|\mathbf{v}|}$, length 1</div></foreignObject>
+        <text class="d" x="118" y="182" text-anchor="middle">drag, against <tspan font-weight="bold">v</tspan></text>
+      </svg>
+    </div>
+    <div class="work c6eq c7small">$$\mathbf{F}_{\text{drag}} \;=\; \tfrac{1}{2}\;\underbrace{\;\rho\;}_{\textstyle\begin{array}{c}\text{air density}\\ 1.20\ \text{kg/m}^3\end{array}}\;\;\underbrace{\;C_D\;}_{\textstyle\begin{array}{c}\text{drag coefficient}\\ 0.30\ \text{to}\ 0.40\end{array}}\;\;\underbrace{\;A\;}_{\textstyle\begin{array}{c}\text{cross-section}\\ 0.0449\ \text{m}^2\end{array}}\;\;\underbrace{|\mathbf{v}|^2}_{\textstyle\begin{array}{c}\text{speed}\\ \text{squared}\end{array}}\;\;\underbrace{\left(-\frac{\mathbf{v}}{|\mathbf{v}|}\right)}_{\textstyle\begin{array}{c}\text{against}\\ \text{the motion}\end{array}}\;=\; -\tfrac{1}{2}\rho\, C_D A\,|\mathbf{v}|\,\mathbf{v}$$</div>
+  </div>
+</section>
+
+<!-- drag_a7.py: A = 0.0449 m^2; k = 0.0130 per m; high end 0.0186; at 9 m/s k v^2 = 1.055 m/s^2 = 0.108 g.
+     Constants from the notes page State as a vector (wind tunnel C_D 0.3 to 0.4, FIBA ball 0.580 to 0.620 kg,
+     radius 0.1195 m). Worked as on a whiteboard, set in KaTeX (beats in src/standalone/class-07-figs.js, board "kderiv"):
+     the working runs down the left, each choice is written as a thought, circled and moved to the shelf on
+     the right, where it stays, and the working moves forward. Without the script the board shows its
+     finished state. -->
+<section class="deck-slide point" data-nofit>
+  <style>
+    .c7wb{position:relative; width:94%; height:58vh; margin:1vh auto 0; font-size:3.6vh; line-height:1.2; color:#222}
+    .c7wb .it{position:absolute; left:0; top:0; white-space:nowrap}
+    .c7wb .ink{display:block}
+    .c7wb .note{color:#1f4e9c; font-size:.9em}
+    .c7wb .why{font-size:.72em; color:#1f4e9c; margin-left:.6em}
+    .c7wb .rule{position:absolute; top:0; bottom:0; border-left:2px dashed #d9d3c7}
+    .c7wb .katex{font-size:1.12em}
+    .c7wb .katex .frac-line{border-bottom-width:max(.05em, 1.6px) !important; min-height:0}
+    @property --a{syntax:"<angle>"; inherits:false; initial-value:360deg}
+    .c7wb .ring{position:absolute; left:-2.5%; top:-6%; width:105%; height:112%;
+                border:2.5px solid #2e7d32; border-radius:.35em;
+                -webkit-mask:conic-gradient(from 200deg, #000 var(--a), transparent 0);
+                mask:conic-gradient(from 200deg, #000 var(--a), transparent 0)}
+    .c7wb .cc{padding:.15em .5em}
+  </style>
+  <div class="head">
+    <p class="say">Dividing the drag force by the mass gives an acceleration of k&thinsp;|v|&thinsp;v against the motion, about <span class="term">a tenth of g</span> here.</p>
+  </div>
+  <div class="stage">
+    <div class="c7wb" data-board="kderiv" aria-label="Working: the drag force is minus one half rho C D A times the speed times v. Newton's law, a equals F over m, so divide by the ball's mass: the drag acceleration is minus rho C D A over 2 m, times the speed, times v. The air and the ball make one constant, k equals rho C D A over 2 m, so the drag acceleration is minus k times the speed times v. Air at 20 degrees C gives rho equals 1.20 kg per cubic meter. A size 7 ball has radius 0.1195 m, so A equals pi times 0.1195 squared, 0.0449 square meters. C D runs from 0.30 to 0.40 and a legal ball from 0.580 to 0.620 kg; we use the smallest k, C D 0.30 and the 0.620 kg ball, and rerun with the largest as a check. Then k equals 1.20 times 0.30 times 0.0449 over 2 times 0.620, which is 0.0130 per meter. At 9 m/s, k v squared is 0.0130 times 81, 1.05 m/s squared, about 0.11 g.">
+      <div class="rule" data-k="rule"></div>
+      <div class="it" data-k="w0"><span class="ink">$\mathbf{F}_{\text{drag}} = -\tfrac{1}{2}\,\rho\, C_D A\,|\mathbf{v}|\,\mathbf{v}$</span></div>
+      <div class="it note" data-k="t1"><span class="ink">Newton: $\mathbf{a} = \mathbf{F}/m$, so divide by the mass $m$</span></div>
+      <div class="it" data-k="w1"><span class="ink">$\mathbf{a}_{\text{drag}} = -\dfrac{\rho\, C_D A}{2m}\,|\mathbf{v}|\,\mathbf{v}$</span></div>
+      <div class="it note" data-k="t2"><span class="ink">the air and the ball make one constant</span></div>
+      <div class="it cc" data-k="c1"><span class="ink">$k = \dfrac{\rho\, C_D A}{2m}$<span class="why">from $\mathbf{a} = \mathbf{F}/m$</span></span>
+        <span class="ring" data-k="rc1"></span></div>
+      <div class="it" data-k="w2"><span class="ink">$\mathbf{a}_{\text{drag}} = -k\,|\mathbf{v}|\,\mathbf{v}$</span></div>
+      <div class="it note" data-k="t3"><span class="ink">room air, 20&nbsp;&deg;C</span></div>
+      <div class="it cc" data-k="c2"><span class="ink">$\rho = 1.20\ \text{kg/m}^3$<span class="why">air at 20&nbsp;&deg;C</span></span>
+        <span class="ring" data-k="rc2"></span></div>
+      <div class="it note" data-k="t4"><span class="ink">a size 7 ball: $A = \pi r^2 = \pi \times 0.1195^2$</span></div>
+      <div class="it cc" data-k="c3"><span class="ink">$A = 0.0449\ \text{m}^2$<span class="why">$r = 0.1195$&nbsp;m</span></span>
+        <span class="ring" data-k="rc3"></span></div>
+      <div class="it note" data-k="t5a"><span class="ink">$C_D$ runs 0.30 to 0.40, a legal ball 0.580 to 0.620&nbsp;kg</span></div>
+      <div class="it note" data-k="t5b"><span class="ink">the smallest $k$ now, the largest as a check</span></div>
+      <div class="it cc" data-k="c4"><span class="ink">$C_D = 0.30,\ m = 0.620\ \text{kg}$<span class="why">smallest $k$</span></span>
+        <span class="ring" data-k="rc4"></span></div>
+      <div class="it" data-k="w3"><span class="ink">$k = \dfrac{1.20 \times 0.30 \times 0.0449}{2 \times 0.620}$</span></div>
+      <div class="it cc" data-k="w3b"><span class="ink">$= 0.0130\ \text{per m}$</span>
+        <span class="ring" data-k="rk"></span></div>
+      <div class="it" data-k="w4"><span class="ink">at 9&nbsp;m/s: $k\,v^2 = 0.0130 \times 9^2 = 1.05\ \text{m/s}^2$</span></div>
+      <div class="it cc" data-k="w4b"><span class="ink">$\approx 0.11\,g$</span>
+        <span class="ring" data-k="rg"></span></div>
+    </div>
+  </div>
+</section>
+
+<section class="deck-slide point compact c6vc c6even" data-fill="0.95">
+  <div class="stage tight">
+    <div class="head">
+      <p class="say">The rate function turns a state into its <span class="term">rate of change</span>: the velocity, then drag plus gravity.</p>
     </div>
 <pre class="c6code">def rate(s, k):
     # s = [x, y, z, vx, vy, vz]
     v = s[3:]
     speed = np.sqrt(np.sum(v**2))      # |v|
     return np.concatenate([v, -k*speed*v - np.array([0, 0, 9.81])])</pre>
-    <p class="c6hint">The first three rates are the velocity. The last three are the acceleration: drag against the motion, and gravity down. With k = 0 each direction moves on its own, as in the parabola.</p>
+  </div>
+</section>
 
+<!-- The start of arc 1092, drawn in four layers by in-class/class-07/drag_a7.py ("start board"): the 26 flight
+     frames, the fits to the first 13 (a line from above, a parabola with g held in height), the point at
+     their middle time t = 0.680 s, (21.433, 6.971, 3.995) m, and the velocity there, (5.986, 0.972, 3.627) m/s;
+     the last beat wipes the frames and fits. Animated by the board "start" in
+     src/standalone/class-07-figs.js; without the script it shows all four layers. -->
+<section class="deck-slide point" data-nofit>
+  <style>
+    .c7st{position:relative; height:58vh; width:min(98%, calc(58vh * 2.522)); margin:0 auto}
+    .c7st .it{position:absolute; left:0; top:0; width:100%; height:100%}
+    .c7st .ink{display:block; width:100%; height:100%}
+    .c7st img{display:block; width:100%; height:100%}
+  </style>
+  <div class="head">
+    <p class="say">The stepper starts from the fit&rsquo;s <span class="term">point and slope</span> at the middle of the fitted frames.</p>
+  </div>
+  <div class="stage">
+    <div class="c7st" data-board="start" aria-label="Arc 1092 in two panels, from above (x along the court, y across) and height against time. The first 13 flight frames are filled gold dots and the last 13 open gray circles. A straight line is fitted to the gold frames from above and a parabola with g held at 9.81 in height. At their middle time, t = 0.680 s, the fit gives the starting point, (21.433, 6.971) m from above and z = 3.995 m in height, and its slope gives the starting velocity, (5.986, 0.972) m/s from above and 3.627 m/s up. Last, the frames and fits are wiped away, leaving only the starting point and velocity.">
+      <div class="it" data-k="l0"><span class="ink"><img src="data/img/class07/c7-start-0.svg?v=20261129220226" alt=""></span></div>
+      <div class="it" data-k="l1"><span class="ink"><img src="data/img/class07/c7-start-1.svg?v=20261129220226" alt=""></span></div>
+      <div class="it" data-k="l2"><span class="ink"><img src="data/img/class07/c7-start-2.svg?v=20261129220226" alt=""></span></div>
+      <div class="it" data-k="l3"><span class="ink"><img src="data/img/class07/c7-start-3.svg?v=20261129220226" alt=""></span></div>
+      <div class="it" data-k="l4"><span class="ink"><img src="data/img/class07/c7-start-4.svg?v=20261129220226" alt=""></span></div>
+    </div>
   </div>
 </section>
 
@@ -881,198 +1138,111 @@ body.inclass .deck-slide.point.compact.c6even:not(.part) .say{font-size:1.15em; 
 <section class="deck-slide point compact c6vc c6even" data-fill="0.95">
   <div class="stage tight">
     <div class="head">
-      <p class="say">A fit to the first half of the arc, as in Assignment 5, gives the <span class="term">position and velocity</span> to start from.</p>
-      <p class="sub">Step 3 of 8 &middot; Where does it start?</p>
+      <p class="say">A fit to the first half of the flight gives the <span class="term">position and velocity</span> to start from.</p>
     </div>
     <div class="work c6eq">$$\text{position} = (21.433,\ 6.971,\ 3.995)\ \text{m}$$</div>
     <div class="work c6eq">$$\text{velocity} = (5.986,\ 0.972,\ 3.627)\ \text{m/s}$$</div>
-    <p class="c6hint" style="margin-top:2vh">Arc 1092 has 26 frames of free flight. The fit uses the first 13 and is timed from their middle, t = 0.680&nbsp;s, where it is most precise. From there the stepper runs 0.76&nbsp;s to the last frame.</p>
-
   </div>
 </section>
 
 <section class="deck-slide point compact c6vc c6even" data-fill="0.95">
   <div class="stage tight">
     <div class="head">
-      <p class="say">Euler moves the state forward by the step h times its <span class="term">rate</span>, over and over.</p>
-      <p class="sub">Step 4 of 8 &middot; Does the stepper work?</p>
+      <p class="say">Euler&rsquo;s method moves the state forward by the step h times its <span class="term">rate</span>, over and over.</p>
     </div>
-<pre class="c6code">def euler(s, t_from, t_to, k, h):
-    n = max(1, int(np.floor((t_to - t_from)/h + 0.5)))
-    dt = (t_to - t_from) / n      # about h, ending on t_to
+<pre class="c6code">def euler(s, k, h, n):
     for i in range(n):
-        s = s + dt * rate(s, k)
+        s = s + h * rate(s, k)
     return s</pre>
-    <p class="c6hint">With k = 0 the true answer is the parabola from step 3, so we can measure how far Euler lands from it.</p>
-
   </div>
 </section>
 
-<section class="deck-slide point c6mid" data-nofit>
-  <div class="head">
-    <p class="say">With no drag and h = 0.004&nbsp;s, how far from the <span class="term">parabola</span> does Euler land after 0.76&nbsp;s?</p>
-
-  </div>
-  <div class="stage">
-    <div class="pcards c2">
-      <div class="pcard"><span class="tag">arc 1092</span><b>Stepped 0.76&nbsp;s with k = 0</b>
-        <span>The parabola is the exact answer when there is no drag.</span></div>
-      <div class="pcard gold"><span class="tag">predict &middot; vote</span><b>Euler&rsquo;s height minus the parabola&rsquo;s</b>
-        <div class="vote">
-          <div><b>A</b>0, exactly</div>
-          <div><b>B</b>About 1.5&nbsp;cm</div>
-          <div><b>C</b>About 15&nbsp;cm</div>
-        </div></div>
-    </div>
-  </div>
-</section>
-
-<!-- drag_a7.py: no drag, z minus parabola at the last frame of arc 1092: 14.91 7.46 3.73 1.86 0.93 mm. -->
+<!-- drag_a7.py ladder, drag off, Euler end above the parabola at the last frame of arc 1092, h 64 ms halved to 0.5 ms: 12 236, 24 118, 48 59, 95 30, 190 14.91, 380 7.46, 760 3.73, 1520 1.86 mm. Check: 0.5 * 9.81 * 0.004 * 0.76 = 0.01491 m. -->
 <section class="deck-slide point compact c6vc c6even" data-fill="0.95">
   <div class="stage tight">
     <div class="head">
-      <p class="say">With no drag, Euler misses the parabola by an amount that <span class="term">halves</span> when the step halves.</p>
+      <p class="say">With drag off, the flight from the same start is an exact parabola, so the gap is the stepper&rsquo;s own error, and it <span class="term">halves</span> when h halves.</p>
     </div>
-    <table class="c6tab nums">
-      <thead><tr><th>step h (s)</th><th>Euler minus the parabola (mm)</th></tr></thead>
-      <tbody>
-        <tr><td>0.004</td><td>14.91</td></tr>
-        <tr><td>0.002</td><td>7.46</td></tr>
-        <tr><td>0.001</td><td>3.73</td></tr>
-        <tr><td>0.0005</td><td>1.86</td></tr>
-        <tr><td>0.00025</td><td>0.93</td></tr>
-      </tbody>
-    </table>
-    <p class="c6hint" style="margin-top:2vh">At h = 0.004&nbsp;s the miss is 1.5&nbsp;cm. Euler&rsquo;s error should shrink in proportion to the step, so the stepper passes.</p>
-
+    <img style="display:block; margin:0 auto; max-width:98%; max-height:58vh" src="data/img/class07/c7-check.svg?v=20261129220226"
+         alt="Left, the whole flight from the side, height against distance across the floor from the start, with drag off: the exact parabola in gray and Euler runs in red with h halved from 64 ms to 0.5 ms, 12 to 1,520 steps; the coarse runs sit above it and the fine ones lie on it. A dashed box marks the end. Right, that box zoomed in at the same scale both ways, with a 50 mm scale bar: the end of each run as a dot above the end of the parabola. Euler, to the last frame: 12 steps 236 mm above, 24 steps 118, 48 steps 59, 95 steps 30, 190 steps 15, 380 steps 7.5, 760 steps 3.7, 1,520 steps 1.9 mm above.">
   </div>
 </section>
 
-<!-- drag_a7.py: with drag (k = 0.0130), how far the position at the last frame of arc 1092 moved when h was halved: 7.20 3.60 1.80 0.90 mm. -->
+<!-- drag_a7.py ladder, drag on (k = 0.0130), how far the end at the last frame of arc 1092 moved on each halving of h: 24 steps 114.6, 48 57.1, 95 28.2, 190 14.41, 380 7.20, 760 3.60, 1520 1.80 mm. Not drawn: an RK4 run at h = 0.01 ms, which the 1,520-step run ends 1.80 mm from. -->
 <section class="deck-slide point compact c6vc c6even" data-fill="0.95">
   <div class="stage tight">
     <div class="head">
-      <p class="say">With drag on, halving h = 0.0005&nbsp;s moves the answer 1.8&nbsp;mm, far under the noise, so it has <span class="term">settled</span>.</p>
-      <p class="sub">Step 5 of 8 &middot; Has the answer settled?</p>
+      <p class="say">With drag on there is no exact answer, so we halve h until the answer <span class="term">stops moving</span>.</p>
+      <p class="sub">Step 7 of 8 &middot; Halving the step</p>
     </div>
-    <table class="c6tab nums">
-      <thead><tr><th>step halved</th><th>prediction moved (mm)</th></tr></thead>
-      <tbody>
-        <tr><td>0.004 to 0.002&nbsp;s</td><td>7.20</td></tr>
-        <tr><td>0.002 to 0.001&nbsp;s</td><td>3.60</td></tr>
-        <tr class="key"><td>0.001 to 0.0005&nbsp;s</td><td>1.80</td></tr>
-        <tr><td>0.0005 to 0.00025&nbsp;s</td><td>0.90</td></tr>
-      </tbody>
-    </table>
-    <p class="c6hint" style="margin-top:2vh">Each halving moves the answer half as far as the last, as Euler should. The tracker&rsquo;s noise is about 3&nbsp;cm, so a smaller step would not change any comparison we make.</p>
-
+    <img style="display:block; margin:0 auto; max-width:98%; max-height:50vh" src="data/img/class07/c7-halve.svg?v=20261129220226"
+         alt="Left, the whole flight from the side with drag on, height against distance across the floor from the start: Euler runs in red with h halved from 64 ms to 0.5 ms, 12 to 1,520 steps; the coarse runs sit high and the fine ones lie on top of each other. A dashed box marks the end. Right, that box zoomed in at the same scale both ways, with a 50 mm scale bar: each run's end as a dot, joined in order, the dots closing up as h halves. Euler, to the last frame: 12 steps; 24 steps, moved 115 mm; 48 steps, moved 57; 95 steps, moved 28; 190 steps, moved 14; 380 steps, moved 7.2; 760 steps, moved 3.6; 1,520 steps, moved 1.8 mm.">
+    <p class="c6choice"><b>Our choice:</b> h = 0.0005&nbsp;s. It is within 1.8&nbsp;mm of the answer before it, and still only about 1,500 steps on arc 1092.</p>
   </div>
 </section>
 
-<!-- drag_a7.py: arc 289 (largest rise after the 1 m cut), release frame 6, first frame within 1 m: 30 (t 1.23 s), 52 frames. -->
+<!-- drag_a7.py, crossing block: 10 clean arcs (class 6's 13, less 794, 83 and 677, which stall against the board
+     or rim before the crossing), each started from its first-half fit 0.86 to 1.00 s before the crossing and
+     stepped with h = 0.0005 s to rim height. Miss across the floor at the crossing, median: no drag 14.7 cm, drag
+     13.7, high k 20.5; within 10.9 cm on 3, 2, 2; long on 9, 2, 0 of 10 (mean along +13.9, -7.9, -16.5 cm); drag
+     closer on 5 of 10; both cross a median 17 ms early. Kept from before: over the second half of all 23 arcs the
+     floor rms median is 10.2 without drag and 4.4 with it (c7-errors.svg, no longer shown). -->
 <section class="deck-slide point compact c6vc c6even" data-fill="0.95">
   <div class="stage tight">
     <div class="head">
-      <p class="say">Many arcs hit the rim or the backboard, so the flight we score stops at the last frame more than <span class="term">1&nbsp;m</span> from the hoop.</p>
-      <p class="sub">Step 6 of 8 &middot; Where does free flight end?</p>
+      <p class="say">At the crossing, drag stops the prediction landing long, but both still miss by about <span class="term">14&nbsp;cm</span>, more than the 11&nbsp;cm a clean make allows.</p>
+      <p class="sub">Step 8 of 8 &middot; Back to Bob</p>
     </div>
-    <img style="display:block; margin:0 auto; max-width:96%; max-height:46vh" src="data/img/class07/c7-end.svg?v=20261127134427"
-         alt="Arc 289, the whole record. Left, height against time: the ball rises from the hand, peaks near 4.7 m, comes down past the rim line at 3.048 m, flattens near 2.7 m and then drops to the floor. Right, distance to the hoop center against time: it falls steadily to below 1 m near 1.2 s, then stays under 1 m and jumps back out late in the record. A green band runs from release to the last frame more than 1 m from the hoop; the frames after it are open red circles.">
-    <p class="c6hint">On arc 289 the frames after the green band may not be free flight, and the 1&nbsp;m cut stops safely before the rim. Release comes from walking back from the top, as in Assignment 6.</p>
-
+    <img style="display:block; margin:0 auto; max-width:96%; max-height:54vh" src="data/img/class07/c7-cross.svg?v=20261129220226"
+         alt="Where each prediction comes down through rim height, relative to where the tracked ball did, marked with a cross at the centre of a dashed circle of radius 11 cm. The horizontal axis is along the flight, long to the right; the vertical axis is across it, in cm. Ten arcs, each with a hollow red point for no drag and a filled green point for drag, joined by a thin line. The red points sit to the right on 9 of 10 arcs, up to 36 cm long; the green points sit mostly to the left, up to 23 cm short. Median miss 14.7 cm without drag and 13.7 cm with it; 3 red and 2 green points fall inside the circle.">
   </div>
 </section>
 
-<section class="deck-slide point c6mid" data-nofit>
-  <div class="head">
-    <p class="say">Will drag help more in the <span class="term">height</span> or across the floor?</p>
-    <p class="sub">Step 7 of 8 &middot; Does drag land closer?</p>
-  </div>
-  <div class="stage">
-    <div class="pcards c2">
-      <div class="pcard"><span class="tag">both models</span><b>The same start, the same step</b>
-        <span>Fit to the first half, then stepped to every later frame with h = 0.0005&nbsp;s, once with k = 0 and once with k = 0.0130.</span></div>
-      <div class="pcard gold"><span class="tag">predict &middot; vote</span><b>Where drag helps most</b>
-        <div class="vote">
-          <div><b>A</b>In height</div>
-          <div><b>B</b>Across the floor</div>
-          <div><b>C</b>About the same in both</div>
-        </div></div>
-    </div>
-  </div>
-</section>
-
-<!-- drag_a7.py: arc 1092 last frame: measured (25.873, 7.702, 4.085); no drag (25.982, 7.710, 3.920), 11.0 cm off across the floor; drag (25.844, 7.687, 3.892), 3.2 cm. -->
-<section class="deck-slide point compact c6vc c6even" data-fill="0.95">
+<!-- ============================================================ looking back
+     drag_a7.py, k sweep: the 10 clean arcs stepped to the moment the real ball came down through rim height.
+     Along the flight (mean) +29.3 cm at k 0, +7.2 at 0.0130, zero at 0.0175 (inside the measured range 0.0130 to
+     0.0186); height minus the rim -10.3 to -9.9 cm (median) for every k from 0 to 0.026. Fitted g over the 23
+     free flights: data median 9.63, the drag model's 9.88 (data lower on 19 of 23). Before the hoop, all 23 arcs:
+     floor rms 10.2 -> 4.4 cm, gain over the 2.84 cm noise on 20. -->
+<section class="deck-slide point compact c6vc" data-fill="0.95">
   <div class="stage tight">
     <div class="head">
-      <p class="say">On arc 1092, drag barely moves the height but cuts the miss across the floor from <span class="term">11&nbsp;cm to 3&nbsp;cm</span>.</p>
+      <p class="say">With k in its measured range, drag puts the ball in the right place across the floor, but at the rim the model&rsquo;s ball is still <span class="term">10&nbsp;cm too low</span>, whatever k we choose.</p>
+      <p class="sub">Looking back &middot; What can Bob have?</p>
     </div>
-    <img style="display:block; margin:0 auto; max-width:96%; max-height:48vh" src="data/img/class07/c7-arc.svg?v=20261127134427"
-         alt="Arc 1092. Left, height against time: the 13 fitted frames in gold, the 13 frames to predict as open circles, and the two stepped models almost on top of each other, both under the last frames by 16 to 19 cm at the end. Right, the miss across the floor in cm at each predicted frame: no drag grows from 2 to 11 cm, drag stays between 0 and 6 cm and ends at 3 cm. A gray band marks the 2.84 cm tracking noise.">
-    <p class="c6hint">With no drag the speed across the floor never drops, so the prediction runs ahead of the ball.</p>
-
+    <img style="display:block; margin:0 auto; max-width:96%; max-height:40vh" src="data/img/class07/c7-kfix.svg?v=20261129220226"
+         alt="The stepped ball minus the real ball, in cm, at the moment the real ball came down through rim height, averaged over the 10 clean arcs, against the drag constant k from 0 to 0.026 per m. A shaded band marks the measured range of k, 0.0130 to 0.0186. The blue line, across the floor along the flight, falls from 29 cm long at k = 0 through zero at about 0.0175, inside the band, to 13 cm short. The red line, height, stays flat at 10 cm too low for every k.">
+    <p class="c6choice"><b>For Bob:</b> drag was worth adding across the floor, beating the tracker&rsquo;s noise on 20 of 23 arcs. Calling a shot at the rim needs something that holds the ball up, such as backspin lift.</p>
   </div>
 </section>
 
-<!-- drag_a7.py: height median rms no drag 4.3, drag 4.5 cm, drag closer on 8 of 23; floor no drag 10.2, drag 4.4, closer on 22 of 23. -->
-<section class="deck-slide point compact c6vc c6even" data-fill="0.95">
-  <div class="stage tight">
-    <div class="head">
-      <p class="say">Over 23 arcs, drag cuts the median miss across the floor from 10.2 to <span class="term">4.4&nbsp;cm</span> and leaves the height at 4.3 to 4.5&nbsp;cm.</p>
-    </div>
-    <img style="display:block; margin:0 auto; max-width:96%; max-height:50vh" src="data/img/class07/c7-errors.svg?v=20261127134427"
-         alt="Two scatter plots, one dot per arc, rms error with drag against rms error without, in cm, with a dashed line of equal error and a dotted line at the tracking noise. Left, height: the dots sit near the dashed line, from about 2 to 13 cm. Right, across the floor: almost every dot is well below the dashed line, near 3 to 7 cm with drag against 5 to 21 cm without.">
-    <p class="c6hint">Each dot is one arc&rsquo;s rms error over the second half of its flight. Drag lands closer across the floor on 22 of 23 arcs and in height on 8.</p>
-
-  </div>
-</section>
-
-<!-- drag_a7.py: floor median gain 5.6 cm, over the 2.84 cm noise on 20 arcs. Technical report (a08-programs.json, a7_drag_model.py): 10 frames fitted, unseen frames, 23 arcs: no drag 12.1, k low 6.7, k high 7.4 cm. -->
-<section class="deck-slide point compact c6vc c6even" data-fill="0.95">
-  <div class="stage tight">
-    <div class="head">
-      <p class="say">Drag was worth adding across the floor, where it gains more than the tracker&rsquo;s noise on <span class="term">20 of 23</span> arcs.</p>
-      <p class="sub">Step 8 of 8 &middot; Was it worth it?</p>
-    </div>
-    <table class="c6tab nums">
-      <thead><tr><th>direction</th><th>no drag</th><th>drag</th><th>noise</th></tr></thead>
-      <tbody>
-        <tr><td>across the floor</td><td>10.2&nbsp;cm</td><td>4.4&nbsp;cm</td><td>2.84&nbsp;cm</td></tr>
-        <tr><td>height</td><td>4.3&nbsp;cm</td><td>4.5&nbsp;cm</td><td>3.07&nbsp;cm</td></tr>
-      </tbody>
-    </table>
-    <p class="c6hint" style="margin-top:.6vh">Median rms miss over the second half of each flight.</p>
-    <p class="c6choice"><b>For Bob:</b> across the floor the median of the per-arc gains is 5.6&nbsp;cm, about twice the tracker&rsquo;s noise. In height drag changes nothing we can measure.</p>
-    <p class="c6hint" style="margin-top:1.6vh">The technical report fits 10 frames and scores the frames it has not seen: the median miss is 12.1&nbsp;cm with no drag, 6.7 with k = 0.0130 and 7.4 with k = 0.0186.</p>
-
-  </div>
-</section>
-
-<!-- ============================================================ your report -->
+<!-- ============================================================ your report
+     Values from drag_a7.py: k = 0.0130 (C_D 0.30, 0.620 kg), high 0.0186; arc 1092 fits its first 13 frames,
+     start t 0.680 s; drag off at h = 0.0005 s ends 1.86 mm above the parabola; halving 0.001 -> 0.0005 moves 1.80 mm;
+     10 clean arcs at the crossing. -->
 <section class="deck-slide point">
   <div class="head">
-    <p class="say">Each step left a <span class="term">choice</span> that your report should state.</p>
+    <p class="say">We made a <span class="term">choice</span> at each of the eight steps, and your report should state each of yours.</p>
   </div>
   <div class="stage">
     <div class="pcards c2">
-      <div class="pcard"><span class="tag">eight choices</span><b>What your report states at each step</b>
+      <div class="pcard"><span class="tag">Assignment 7</span><b>Our choice at each of the eight steps</b>
         <ol>
-          <li><b>Drag.</b> The k you used, and where each number in it comes from.</li>
-          <li><b>The state.</b> What the stepper carries, and the rate it uses.</li>
-          <li><b>The start.</b> Which frames you fitted, and the time you started from.</li>
-          <li><b>The check.</b> How close the stepped flight comes to the parabola with no drag.</li>
-          <li><b>The step.</b> The h you used, and how much halving it moves the answer.</li>
-          <li><b>Free flight.</b> Where you ended each arc, and why.</li>
-          <li><b>The comparison.</b> The error with and without drag, on which frames.</li>
-          <li><b>Worth it.</b> The gain, set against the tracker&rsquo;s noise.</li>
+          <li><b>The state.</b> Position and velocity, six numbers.</li>
+          <li><b>Drag.</b> k = 0.0130 per m (C<sub>D</sub> 0.30, 0.620&nbsp;kg), rerun at 0.0186.</li>
+          <li><b>Free flight.</b> From the release to the last frame 1&nbsp;m or more from the hoop.</li>
+          <li><b>The start.</b> Lines across the floor and a parabola with g = 9.81, fitted to the first half of the flight.</li>
+          <li><b>The stepper.</b> Euler, s = s + h &times; rate(s, k).</li>
+          <li><b>The test.</b> With drag off, Euler ends 1.9&nbsp;mm above the exact parabola.</li>
+          <li><b>The step.</b> h = 0.0005&nbsp;s, which halving moves by 1.8&nbsp;mm.</li>
+          <li><b>Bob&rsquo;s answer.</b> The misses before the hoop on 23 arcs, and at the crossing on the 10 that come down clean.</li>
         </ol></div>
-      <div class="pcard gold"><span class="tag">four limits</span><b>What the evidence cannot show</b>
+      <div class="pcard gold"><span class="tag">Assignment 7</span><b>Four limits of the evidence</b>
         <ul>
-          <li>C<sub>D</sub> is known only to a range, 0.3 to 0.4.</li>
-          <li>Spin is left out. Backspin lifts the ball, which may explain some of the height misses.</li>
+          <li>C<sub>D</sub> is known only to a range, 0.30 to 0.40.</li>
+          <li>The model leaves out spin, and backspin lifts the ball.</li>
           <li>The start comes from a fit with no drag to frames that already carry drag.</li>
-          <li>Most arcs touch the rim, so few show their crossing in free flight.</li>
+          <li>Many arcs reach the rim or the backboard, which cuts their free flight short.</li>
         </ul>
         <span>Please see the <a href="reports-08.html">example reports</a>.</span></div>
     </div>
@@ -1160,6 +1330,6 @@ body.inclass .deck-slide.point.compact.c6even:not(.part) .say{font-size:1.15em; 
 })();
 </script>
 
-<script type="module" src="js/bundle/class-07.js?v=20261127134427"></script>
+<script type="module" src="js/bundle/class-07.js?v=20261129220226"></script>
 </body>
 </html>

@@ -1253,6 +1253,107 @@ setTimeout(() => {
   });
 }, 0);
 
+/* Class 7 figures: the whiteboard on the drag constant k (the slide after
+   "Air drag pushes back against the ball's motion"). The working runs down the
+   left; each choice is written as a thought, its conclusion is circled and
+   moved to the shelf on the right, where it stays, and the thought is erased.
+   Numbers from in-class/class-07/drag_a7.py: A = 0.0449 m^2, k = 0.0130 per m,
+   k v^2 = 1.055 m/s^2 = 0.108 g at 9 m/s, high end 0.0186. */
+(() => {
+  Object.assign(CG_BOARDS, {
+
+    /* the start, from above and in height: axes, frames, the fits to the first half, the point at their
+       middle time, the velocity there; then the frames and fits are wiped, leaving the start */
+    start: () => ({
+      reset(h) { h.hide('l0', 'l1', 'l2', 'l3', 'l4'); },
+      beats(h) {
+        return [
+          {d: 1200, run: f => h.write('l0', 800, f)},
+          {d: 2200, run: f => h.write('l1', 1600, f)},
+          {d: 2600, run: f => h.write('l2', 2000, f)},
+          {d: 2200, run: f => h.write('l3', 1200, f)},
+          {d: 2400, run: f => h.write('l4', 1600, f)},
+          /* the work drops out: only the starting point and velocity stay */
+          {d: 1800, run: f => { h.erase('l1', f); h.erase('l2', f); }}
+        ];
+      }
+    }),
+
+    kderiv: root => ({
+      layout(h) {
+        const W = root.clientWidth, H = root.clientHeight;
+        const hh = k => h.E[k].offsetHeight, ww = k => h.E[k].offsetWidth;
+        const g = 0.45 * parseFloat(getComputedStyle(root).fontSize);
+        const shX = Math.round(W - Math.max(...['c1', 'c2', 'c3', 'c4'].map(ww)) - 4);   // the shelf hugs the right edge
+        const tA = Math.round(0.52 * H);                    // the thoughts, under the working
+        const tB = tA + hh('t1') + g / 2;
+        const tC = tB + hh('t5b') + g;                     // where a conclusion is written
+        const r1 = hh('w0') + 1.6 * g, r2 = r1 + hh('w1') + 1.6 * g;
+        const s = [g];                                     // shelf slots
+        ['c1', 'c2', 'c3', 'c4'].forEach((k, i) => { s.push(s[i] + hh(k) + 2.8 * g); });
+        const m1 = hh('w2') + 1.6 * g, m2 = m1 + hh('w3') + 1.6 * g;
+        this.P = {
+          w0: [0, 0], w1: [0, r1], w2: [0, r2], w2up: [0, 0],
+          w3: [0, m1], w3b: [ww('w3') + g, m1 + (hh('w3') - hh('w3b')) / 2],
+          w4: [0, m2], w4b: [ww('w4') + g, m2],
+          t1: [0, tA], t2: [0, tB], t3: [0, tA], t4: [0, tA], t5a: [0, tA], t5b: [0, tB],
+          c1: [0, tB + hh('t2') + g], c2: [g, tB], c3: [g, tB], c4: [g, tC],
+          s1: [shX, s[0]], s2: [shX, s[1]], s3: [shX, s[2]], s4: [shX, s[3]]
+        };
+        h.E.rule.style.left = (shX - g) + 'px';
+      },
+      reset(h) {
+        const P = this.P, all = ['w0', 'w1', 'w2', 'w3', 'w3b', 'w4', 'w4b',
+          't1', 't2', 't3', 't4', 't5a', 't5b', 'c1', 'c2', 'c3', 'c4'];
+        h.hide(...all);
+        h.unring('rc1', 'rc2', 'rc3', 'rc4', 'rk', 'rg');
+        all.forEach(k => h.put(k, P[k]));
+      },
+      beats(h) {
+        const P = () => this.P;
+        return [
+          /* the force from the last slide */
+          {d: 2600, run: f => h.write('w0', 1900, f)},
+          /* Newton: divide by the mass */
+          {d: 2200, run: f => h.write('t1', 1600, f)},
+          {d: 2800, run: f => h.write('w1', 2100, f)},
+          {d: 2000, run: f => h.write('t2', 1500, f)},
+          {d: 1800, run: f => h.write('c1', 1200, f)},
+          {d: 1300, run: f => h.ring('rc1', f)},
+          {d: 1900, run: f => { h.move('c1', P().s1, f); h.erase('t1', f); h.erase('t2', f); }},
+          /* the working moves forward: one line, with k in it */
+          {d: 2200, run: f => h.write('w2', 1500, f)},
+          {d: 1900, run: f => { h.erase('w0', f); h.erase('w1', f); h.move('w2', P().w2up, f); }},
+          /* the air */
+          {d: 1700, run: f => h.write('t3', 1100, f)},
+          {d: 1800, run: f => h.write('c2', 1200, f)},
+          {d: 1300, run: f => h.ring('rc2', f)},
+          {d: 1900, run: f => { h.move('c2', P().s2, f); h.erase('t3', f); }},
+          /* the ball's cross-section */
+          {d: 2300, run: f => h.write('t4', 1700, f)},
+          {d: 1800, run: f => h.write('c3', 1200, f)},
+          {d: 1300, run: f => h.ring('rc3', f)},
+          {d: 1900, run: f => { h.move('c3', P().s3, f); h.erase('t4', f); }},
+          /* the two ranges, and the choice between them */
+          {d: 2600, run: f => h.write('t5a', 2000, f)},
+          {d: 2300, run: f => h.write('t5b', 1700, f)},
+          {d: 2000, run: f => h.write('c4', 1400, f)},
+          {d: 1300, run: f => h.ring('rc4', f)},
+          {d: 1900, run: f => { h.move('c4', P().s4, f); h.erase('t5a', f); h.erase('t5b', f); }},
+          /* the shelf goes into k */
+          {d: 3000, run: f => { h.write('w3', 2300, f); h.pulse('c2', f); h.pulse('c3', f); h.pulse('c4', f); }},
+          {d: 1700, run: f => h.write('w3b', 1100, f)},
+          {d: 1300, run: f => h.ring('rk', f)},
+          /* next to gravity, at Bob's nine meters a second */
+          {d: 2800, run: f => h.write('w4', 2100, f)},
+          {d: 1800, run: f => h.write('w4b', 1200, f)},
+          {d: 1300, run: f => h.ring('rg', f)}
+        ];
+      }
+    })
+  });
+})();
+
 /* Slide runtime. Every slide is in the DOM from the start, so the figure code
    in the bundle draws into its hosts once, at load, exactly as on a notes page.
    Slides are shown by class, never by insertion.
