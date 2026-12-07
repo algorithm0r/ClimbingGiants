@@ -1,0 +1,1316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Class 8</title>
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<link rel="stylesheet" href="css/blocks.css?v=20261207114957">
+<link rel="stylesheet" href="css/demos.css?v=20261207114957">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+        onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}]})"></script>
+<style>
+/* The deck's own styling, inlined here because none of it belongs to the notes
+   pages and build.py sorts styles.css into layers this would not fit. The
+   variables are the site's own values, copied so the deck cannot drift. */
+:root{
+  /* Stage content comes in two sizes and only two. Every block that
+     carries prose uses the first, every block that carries code uses the
+     second, so a table on one slide and a list on the next are set alike. */
+  --claim:      clamp(2.1rem, min(4.5vw, 8.4vh), 4.5rem);
+  --stage-text: clamp(1.25rem, min(2.65vw, 4.1vh), 2.65rem);
+  --stage-code: clamp(1.1rem, min(2.35vw, 3.5vh), 2.35rem);
+  --gutter:     3.5vw;
+  --card:#FFFFFF; --subtle:#EEE9E0; --ink:#1A1A1A; --warm-gray:#5A5550;
+  --course-accent:#5F7038; --course-accent-dark:#47542A;
+  /* Two emphasis colours, both already carrying meaning on the site.
+     term: the thing being named or defined, and the subject of the claim.
+     def:  what is said about it -- the verb phrase, or the definition.
+     Both are a step lighter than the notes pages use them, because against
+     near-black ink at this size the darker green read as black. Measured:
+     the term is 48.5 dE from the ink rather than 35.8, and both still clear
+     5.3 contrast on white, which survives a washed-out projector. */
+  --term:#5F7038; --def:#8A6508;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0; background:var(--card); color:var(--ink); overflow:hidden;
+  font-family:"Segoe UI",-apple-system,system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+body.blank .deck-slide{visibility:hidden}
+
+/* Nothing on a slide is hidden, so a slide is simply centred: text alone sits
+   in the middle, and text with a figure finds its own balance. The stage keeps
+   a floor so a figure arriving with its data does not shift what is above it. */
+.deck-slide{
+  position:fixed; inset:0; display:none; padding:4vh var(--gutter) 5vh;
+  flex-direction:column; justify-content:center; align-items:center; gap:2.4vh;
+}
+.deck-slide.on{display:flex}
+
+.deck-slide .head{text-align:center; width:100%; max-width:100%}
+.deck-slide .say{
+  margin:0 auto; text-align:center;
+  font-size:var(--claim); line-height:1.1; font-weight:600;
+  /* one measure for every claim, so the margins do not change slide to
+     slide and a line wraps only because it is long */
+  letter-spacing:-.015em; max-width:100%;
+  /* a claim that does wrap splits into even lines, not a line and one word */
+  text-wrap:balance;
+}
+.term{color:var(--term)}
+.def{color:var(--def)}
+
+.deck-slide .sub{
+  /* auto side margins, or the box sits left of centre whenever max-width is
+     narrower than the slide and only the text inside it is centred */
+  margin:1.2rem auto 0; font-size:var(--stage-text); line-height:1.4;
+  color:var(--warm-gray); max-width:100%; text-align:center; font-weight:400;
+}
+.deck-slide .sub code{font-size:1.02em; color:var(--def); font-weight:600}
+.deck-slide .stage{
+  width:100%; max-width:100%; margin:0 auto;
+  display:flex; flex-direction:column; justify-content:center;
+}
+/* .full used to widen a capped stage. Nothing is capped now, so it only
+   marks a slide that carries one. */
+/* Only a figure or a demo needs its space held: both arrive with their data
+   after first paint, and without a floor the claim above them jumps when they
+   do. Text in the stage is there from the start and can size itself. */
+.deck-slide .stage:has(.figure),
+.deck-slide .stage:has(cg-demo){min-height:38vh}
+/* A table or a block of arithmetic reads as part of the claim when it sits as
+   close to it as a figure does, so those get a little more air above them. */
+.deck-slide .stage:has(.tbl),
+.deck-slide .stage:has(.work){margin-top:1.6vh}
+/* A notes-page figure on a projector. Three things, and the third is the one
+   that bites: blocks.css caps .figure.narrow at 32rem, which is a text
+   column's width and not a slide's; the SVGs carry a viewBox and no fixed
+   size, so widening the box is the whole of the scaling they need; and the
+   stage is a flex column, where auto side margins do centre a box but also
+   cancel its stretch, collapsing it onto the SVG's own 300px. align-self
+   centres a flex item without giving up its width. */
+.deck-slide .stage .figure{
+  margin:0; border:0; background:none; align-self:center; width:100%;
+}
+/* A narrow figure is a squarish one, about 3:2, so its width is also capped
+   by the screen's height; otherwise on a laptop it stands taller than the
+   stage and pushes its own title up under the claim. */
+.deck-slide .stage .figure.narrow{max-width:min(62rem,74vw,100vh)}
+/* A wide figure, about 5:2, that shares the stage with a line of math. Full
+   width would stand too tall under two lines of claim on a laptop, so its
+   width is capped by the screen's height too, at a looser ratio. */
+.deck-slide .stage .figure.wide{max-width:min(100%,130vh)}
+/* A notes-page row of small diagrams, each drawn in a 300-unit viewBox, sets
+   its labels at about 11px on a projector. Opted into per figure, because a
+   label placed for 10.5px text can collide once it is larger. */
+.deck-slide .figure.legible .cgs text{font-size:15px}
+.deck-slide .figure.legible .cgs text.cgs-title{font-size:15px}
+/* Point cards in a video deck, the class-02 style: a row of bordered cards under
+   the claim, each a small tag, a bold title and one sentence. For a claim that
+   needs a few items of text under it. Sized from the stage text; the class decks
+   keep their own rules below. */
+body:not(.inclass) .deck-slide .pcards{display:grid; gap:1.2vw; width:100%; margin-top:1vh;
+  font-size:calc(var(--stage-text) * .74); line-height:1.32; text-align:left}
+body:not(.inclass) .deck-slide .pcards.c2{grid-template-columns:repeat(2, minmax(0,1fr))}
+body:not(.inclass) .deck-slide .pcards.c3{grid-template-columns:repeat(3, minmax(0,1fr))}
+body:not(.inclass) .deck-slide .pcards.c4{grid-template-columns:repeat(4, minmax(0,1fr))}
+body:not(.inclass) .deck-slide .pcard{border:1px solid #d9d3c7; border-radius:5px; background:#fff;
+  padding:1.8vh 1.1vw; display:flex; flex-direction:column; gap:.8vh; min-width:0}
+body:not(.inclass) .deck-slide .pcard .tag{align-self:flex-start; font-size:.62em; font-weight:700;
+  letter-spacing:.06em; text-transform:uppercase; padding:.15em .5em; border-radius:3px;
+  background:var(--subtle); color:var(--warm-gray)}
+body:not(.inclass) .deck-slide .pcard > b{color:var(--course-accent-dark); font-size:1.15em; line-height:1.15}
+body:not(.inclass) .deck-slide .pcard > span{color:var(--warm-gray)}
+body:not(.inclass) .deck-slide .pcard.gold{background:#fbf6ea; border-color:#d9c08a}
+body:not(.inclass) .deck-slide .pcard.gold > b{color:#8A6508}
+body:not(.inclass) .deck-slide .pcard.gold .tag{background:#f1e4c4; color:#8A6508}
+/* A figure with its formula beside it. The figure is squarish, so side by side
+   is the only way both fit under a claim; its width is capped by the screen's
+   height for the same reason a narrow figure's is. */
+.deck-slide .figmath{
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  gap:3vw; align-items:center; width:100%;
+}
+.deck-slide .figmath .figure{max-width:min(100%,92vh); justify-self:end}
+.deck-slide .figmath .work{margin:0; justify-self:start; font-size:calc(var(--stage-text) * .88)}
+/* A video carries its own size and does not scale to a viewBox, and the sweep
+   video across a full stage would stand 685 tall, which with a claim above it
+   does not fit a laptop. It stays at its own width, or smaller. */
+.deck-slide .stage .fig-body video{
+  width:100%; max-width:min(72rem,94vw); height:auto; max-height:62vh;
+  margin:0 auto;
+}
+.deck-slide .stage figcaption,.deck-slide .stage .source{display:none}
+.deck-slide .stage cg-demo{display:block; margin:0}
+/* The notes demo carries its setting, caption, source and whole header. A
+   slide has room for the plot, the channel buttons and the six rows. */
+.deck-slide .stage .cgd-setting,
+.deck-slide .stage .cgd-caption,
+.deck-slide .stage .source{display:none}
+/* Lecture 1's channel demo shows only the six header rows it is about. That
+   is a property of that demo, not of decks, so it is opted into. Without the
+   scope it also hid lecture 2's state table, whose rows carry no such class. */
+.deck-slide .stage.six-only .cgd-table tr:not(.six){display:none}
+.deck-slide .stage .cgd{border:0; background:none}
+.deck-slide .stage .cgd-table{border-top:1px solid #ece7dd}
+
+/* A demo's tooling, at lecture size. demos.css sets these for a notes page
+   read at arm's length: .7rem readout labels and an 11px axis. On a projector,
+   and worse in a recording downscaled to 1080p, they are the smallest text on
+   the slide -- and on the decimate demo they are the whole point of it, since
+   "peak read" against "peak at full rate" is the claim. The plot needs nothing;
+   only the chrome around it does.
+
+   Sized from --stage-code so this tracks the viewport like every other size in
+   the deck, rather than fixing a pixel count that is right on one screen. Note
+   .stage.big already applies zoom:1.4, so the rendered size is 1.4x these. */
+.deck-slide .stage .cgd-controls{padding:1rem 1.2rem}
+.deck-slide .stage .cgd-controls label{font-size:calc(var(--stage-code) * .55)}
+.deck-slide .stage .cgd-val{font-size:calc(var(--stage-code) * .55)}
+/* the slider is dragged on camera, so it gets room to be seen moving */
+.deck-slide .stage .cgd-controls input[type=range]{width:min(300px, 22vw)}
+.deck-slide .stage .cgd-readouts{padding:.9rem 1.2rem}
+.deck-slide .stage .cgd-readouts .k{font-size:calc(var(--stage-code) * .48)}
+.deck-slide .stage .cgd-readouts .v{font-size:calc(var(--stage-code) * .72)}
+/* axis numbers and the two axis titles, which are set in SVG user units */
+.deck-slide .stage .cgp text{font-size:15px}
+.deck-slide .stage .cgp text.ylab,
+.deck-slide .stage .cgp text.mk{font-size:15px}
+/* A demo built for a page can be far too small on a projector, and its own
+   sizes are in rem so a parent font-size will not reach them. Scale the whole
+   element instead, on the slides that need it. */
+.deck-slide .stage.big cg-demo{zoom:1.4}
+/* zoom is a fixed number, so it has to step down as the screen gets shorter,
+   or the demo runs off the bottom of a laptop screen */
+@media (max-height:860px){ .deck-slide .stage.big cg-demo{zoom:1.2} }
+@media (max-height:720px){ .deck-slide .stage.big cg-demo{zoom:1.0} }
+@media (max-height:620px){ .deck-slide .stage.big cg-demo{zoom:.85} }
+/* A demo with several stacked panels (acceleration, velocity, displacement)
+   is too tall to zoom. Each panel is capped by the screen's height instead,
+   and keeps its aspect, so the stack narrows and centers. */
+.deck-slide .stage.tall .cgd-plots svg{max-height:15vh}
+/* the controls and readouts still need lecture size, so they get the zoom the
+   whole demo gets on a .big stage, stepped down the same way */
+.deck-slide .stage.tall .cgd-controls,
+.deck-slide .stage.tall .cgd-readouts{zoom:1.4}
+/* a laptop screen has no height to spare once the claim wraps: the controls
+   drop to their own size and the plots give up a little more */
+@media (max-height:860px){ .deck-slide .stage.tall .cgd-controls,
+  .deck-slide .stage.tall .cgd-readouts{zoom:1.0}
+  .deck-slide .stage.tall .cgd-plots svg{max-height:13vh} }
+
+.deck-slide.part{background:var(--course-accent-dark); color:#fff; grid-template-rows:1fr}
+.deck-slide.part .course{
+  font-size:clamp(1.4rem,min(2.7vw,5vh),2.7rem); letter-spacing:.05em;
+  text-transform:uppercase; opacity:.82; margin:0 0 1.1rem; font-weight:600;
+  text-align:center; line-height:1.1;
+}
+/* A divider is a title, so it is set larger than a claim and spans the slide
+   like one. At this size the longest title in the course, 44 characters, runs
+   to two lines and everything shorter fits on one. */
+.deck-slide.part .say{
+  color:#fff; max-width:100%; font-size:clamp(2.4rem,min(5.1vw,9.4vh),5.1rem);
+  line-height:1.08;
+}
+
+/* raw file text, and arithmetic worked on the slide */
+.deck-slide .raw{
+  font-family:"SF Mono",Consolas,monospace; text-align:left; display:table;
+  margin:0 auto; font-size:var(--stage-code); line-height:1.45;
+  color:#3f3b36;
+}
+.deck-slide .raw .k{color:var(--term); font-weight:600}
+.deck-slide .raw .v{color:var(--def)}
+.deck-slide .raw .dim{color:#a8a294}
+/* worked arithmetic, set by KaTeX. The aligned environment does the spacing,
+   so there is no hand padding and no monospace face to fake a column. */
+.deck-slide .work{margin:0 auto; font-size:var(--stage-text)}
+.deck-slide .work .katex-display{margin:0; overflow:visible}
+/* two display equations under one claim need air between them, or the
+   second one's numerator lands on the first one's denominator */
+.deck-slide .work .katex-display + .katex-display{margin-top:.8em}
+
+/* A hover note on one piece of code. display rather than visibility, because a
+   hidden absolutely-positioned box still counts towards a scroll container's
+   overflow and a slide clips what leaves it. */
+.deck-slide .tip{cursor:help; border-bottom:1px dotted var(--warm-gray)}
+.deck-slide .tip::after{
+  /* to the right of the call, not under it, so the note never covers the
+     lines it is talking about */
+  content:attr(data-note); position:absolute; left:calc(100% + 1.6rem); top:50%;
+  transform:translateY(-50%);
+  z-index:60; display:none; width:max-content; max-width:30ch;
+  background:#1d1b18; color:#e8e4dc; padding:.6rem .85rem; border-radius:4px;
+  font-family:"Segoe UI",-apple-system,system-ui,sans-serif; font-weight:400;
+  font-size:.64em; line-height:1.45; white-space:normal; text-align:left;
+  box-shadow:0 6px 18px rgba(0,0,0,.18);
+}
+.deck-slide .tip:hover{background:#fdf5db}
+.deck-slide .tip:hover::after{display:block}
+
+/* Working on paper beside the same working as a program, row for row, so a
+   hand step and the line that carries it sit on one line of the slide. */
+.deck-slide .pair{
+  display:grid; grid-template-columns:auto auto; gap:.35rem 3rem;
+  margin:1.6vh auto 0; text-align:left; align-items:baseline; position:relative;
+  font-size:var(--stage-code);
+}
+.deck-slide .pair .ph{
+  color:var(--warm-gray); font-size:.72em; letter-spacing:.07em;
+  text-transform:uppercase; font-weight:600; padding-bottom:.3rem;
+}
+.deck-slide .pair .hand{font-family:Georgia,"Times New Roman",serif; color:#3f3b36}
+.deck-slide .pair .code{font-family:"SF Mono",Consolas,monospace; white-space:pre;
+  color:#3f3b36}
+.deck-slide .pair .code .k{color:var(--term); font-weight:600}
+.deck-slide .pair .code .v{color:var(--def)}
+
+/* Code and what there is to say about it, on one slide. A comment belongs on
+   the line it is about, so the two panels share grid rows. */
+.deck-slide .panels{
+  display:grid; grid-template-columns:auto 1fr; gap:.15rem 2.6rem;
+  margin:1.6vh auto 0; text-align:left; align-items:baseline; position:relative;
+  font-size:var(--stage-code);
+}
+.deck-slide .panels .code{
+  font-family:"SF Mono",Consolas,monospace; white-space:pre; color:#3f3b36;
+}
+.deck-slide .panels .code .k{color:var(--term); font-weight:600}
+.deck-slide .panels .code .v{color:var(--def)}
+.deck-slide .panels .code .dim{color:#a8a294}
+.deck-slide .panels .note{color:var(--warm-gray); font-size:.86em; line-height:1.35}
+
+/* a two-by-two, for a division that runs the same way in two domains */
+.deck-slide .grid2{
+  display:grid; grid-template-columns:auto 1fr 1fr; gap:.7rem 2.4rem;
+  font-size:var(--stage-text); margin:0 auto; text-align:left;
+  align-items:baseline;
+}
+.deck-slide .grid2 .hd{color:var(--warm-gray); font-size:.78em; letter-spacing:.06em;
+  text-transform:uppercase; font-weight:600}
+.deck-slide .grid2 .rw{color:var(--term); font-weight:600}
+.deck-slide .grid2 .cell{color:var(--ink)}
+
+/* a name and what is under it */
+.deck-slide .names{
+  display:grid; grid-template-columns:auto 1fr; gap:1.2rem 1.8rem;
+  font-size:var(--stage-text); margin:0 auto; text-align:left;
+  align-items:baseline;
+}
+.deck-slide .names .nm{font-family:"SF Mono",Consolas,monospace; color:var(--term);
+  font-weight:600}
+.deck-slide .names .val{font-family:"SF Mono",Consolas,monospace; color:var(--ink)}
+.deck-slide .names .how{color:var(--warm-gray); font-size:.82em}
+
+/* a small table of names, as the by-hand calculation leaves them */
+.deck-slide .tbl{border-collapse:collapse; margin:0 auto;
+  font-size:var(--stage-text)}
+.deck-slide .tbl th{text-align:left; font-size:.72em; letter-spacing:.06em;
+  text-transform:uppercase; color:var(--warm-gray); padding:0 1.6rem .5rem 0;
+  font-weight:600}
+.deck-slide .tbl td{padding:.34rem 1.6rem .34rem 0; vertical-align:baseline}
+.deck-slide .tbl td:first-child{font-family:"SF Mono",Consolas,monospace;
+  color:var(--term); font-weight:600}
+.deck-slide .tbl td:nth-child(2){color:var(--def); font-weight:600}
+.deck-slide .tbl td:nth-child(3){color:var(--warm-gray);
+  font-family:"SF Mono",Consolas,monospace; font-size:.86em}
+
+/* The three rules above describe one table: a name, what it holds, where it
+   came from. A table whose columns are all the same kind of thing opts out of
+   them, or the columns stop looking comparable, which is the whole reason it
+   is on the slide. .key marks the column the claim is about. */
+.deck-slide .tbl.nums td{font-variant-numeric:tabular-nums}
+/* every value column alike: one font, one size, one weight. Styling column 2
+   and column 3 separately set a three-column table's numbers in two fonts. */
+.deck-slide .tbl.nums td:nth-child(n+2){color:var(--warm-gray); font-weight:400;
+  font-family:"SF Mono",Consolas,monospace; font-size:1em}
+.deck-slide .tbl.nums td.key{color:var(--def); font-weight:600}
+
+/* A record of photographs, shown as the record it is. The strip leaves a
+   gutter between frames on purpose: the gutter is the part of the event nobody
+   photographed, which is the whole reason the figure is on the slide. */
+.deck-slide .strip img{display:block; width:100%; height:auto}
+
+/* Two frames either side of one interval, with the interval named between
+   them at a size that says it matters. */
+.deck-slide .frames{
+  display:flex; align-items:center; justify-content:center; gap:2.4vw;
+  width:100%;
+}
+.deck-slide .frames figure{margin:0; text-align:center}
+.deck-slide .frames img{
+  display:block; width:100%; max-width:27vw; max-height:54vh; height:auto;
+}
+/* the stage hides figcaptions, because a notes-page caption is prose the slide
+   has already said. These are not that: they are the timestamps, and they are
+   the point of the pair. */
+.deck-slide .stage .frames figcaption{
+  display:block; margin-top:.55rem; font-size:var(--stage-code);
+  color:var(--warm-gray); font-family:"SF Mono",Consolas,monospace;
+}
+/* The interval nothing was recorded or computed in. Not scoped to one layout:
+   the frame pair and the two-run pair both use it. */
+.deck-slide .gapmark{
+  font-size:var(--stage-text); color:var(--def); font-weight:600;
+  text-align:center; line-height:1.2; white-space:nowrap; flex:0 0 auto;
+}
+.deck-slide .gapmark span{
+  display:block; font-size:.58em; color:var(--warm-gray); font-weight:400;
+  margin-top:.4rem; white-space:normal; max-width:14ch; margin-inline:auto;
+}
+
+/* A photograph that is not ours, with the credit its licence requires. The
+   stage hides .source because a notes-page source block is prose; a credit
+   line is four words and has to be visible wherever the image is. */
+.deck-slide .stage .credit{
+  display:block; margin:.7rem auto 0; text-align:center;
+  font-size:calc(var(--stage-code) * .62); color:var(--warm-gray);
+  font-weight:400; line-height:1.4;
+}
+.deck-slide .stage .portrait img{
+  display:block; margin:0 auto; width:auto; height:auto;
+  max-height:52vh; max-width:100%;
+}
+
+/* Two runs of a sweep, side by side, with the unswept interval between them.
+   Wider and shorter than the frame pair, because a settled hill is a wide
+   flat thing. Each run is a looping clip, rendered on one shared view box. */
+.deck-slide .runs{
+  display:flex; align-items:center; justify-content:center; gap:1.6vw;
+  width:100%;
+}
+.deck-slide .runs figure{margin:0; text-align:center; flex:0 1 auto}
+.deck-slide .runs img, .deck-slide .runs video{display:block; width:100%; max-width:38vw; height:auto}
+.deck-slide .stage .runs figcaption{
+  display:block; margin-top:.6rem; font-size:calc(var(--stage-text) * .8);
+  color:var(--ink); line-height:1.35;
+}
+.deck-slide .stage .runs figcaption b{color:var(--term); font-weight:600}
+.deck-slide .stage .runs figcaption span{
+  display:block; color:var(--warm-gray); font-size:.86em; margin-top:.15rem;
+}
+
+/* Two columns of prose under one claim: a question on the left and what came
+   of it on the right, each with a heading of its own. */
+.deck-slide .duo{
+  display:grid; grid-template-columns:1fr 1fr; gap:1.2vh 3.2vw;
+  width:100%; text-align:left; font-size:var(--stage-text);
+}
+/* a portrait beside the prose about it */
+.deck-slide .duo.photo{grid-template-columns:auto minmax(0,1fr); align-items:start}
+.deck-slide .duo.photo figure{margin:0}
+.deck-slide .duo.photo img{
+  display:block; width:100%; max-width:min(22vw,320px); height:auto;
+}
+.deck-slide .stage .duo.photo figcaption{
+  display:block; margin-top:.5rem; text-align:center;
+  font-size:calc(var(--stage-code) * .62); color:var(--warm-gray);
+}
+.deck-slide .duo.photo h3:not(:first-child){margin-top:1.1rem}
+.deck-slide .duo h3{
+  margin:0 0 .5rem; font-size:.82em; font-weight:600; color:var(--term);
+  letter-spacing:.04em; text-transform:uppercase;
+}
+.deck-slide .duo p{margin:0 0 .7rem; line-height:1.35}
+.deck-slide .duo p:last-child{margin-bottom:0}
+.deck-slide .duo em{font-style:normal; color:var(--def); font-weight:600}
+/* not .aside: that is a site-wide block in blocks.css and it arrives with a
+   background. This is one quiet line under a claim. */
+.deck-slide .duo .footnote{color:var(--warm-gray); font-size:.86em}
+
+/* A signal chain: boxes with arrows between them, left to right. */
+.deck-slide .chain{
+  display:flex; align-items:stretch; justify-content:center; gap:.8vw;
+  width:100%; font-size:calc(var(--stage-text) * .84);
+}
+.deck-slide .chain > div{flex:0 1 auto; text-align:center}
+.deck-slide .chain .box{
+  border:1px solid #d9d2c4; border-radius:5px; padding:.7rem .9rem;
+  display:flex; flex-direction:column; justify-content:center; height:100%;
+}
+.deck-slide .chain .box b{display:block; color:var(--term); font-weight:600}
+.deck-slide .chain .box span{
+  display:block; color:var(--warm-gray); font-size:.8em; margin-top:.3rem;
+  line-height:1.3;
+}
+.deck-slide .chain .arrow{
+  display:flex; align-items:center; color:var(--warm-gray);
+  font-size:1.4em; padding:0 .1vw;
+}
+/* one box in the chain is where the damage is done */
+.deck-slide .chain .box.here{border-color:var(--def); border-width:2px}
+.deck-slide .chain .mark{
+  display:block; margin-top:.5rem; color:var(--def); font-weight:600;
+  font-size:.78em;
+}
+
+/* the six fields: the name, then what it settles, in plain words */
+.deck-slide .fields{
+  list-style:none; margin:0 auto; padding:0; display:grid; gap:.7rem;
+  font-size:var(--stage-text); text-align:left; max-width:58ch;
+}
+.deck-slide .fields b{color:var(--term); font-weight:600}
+.deck-slide .fields span{color:var(--warm-gray)}
+/* A one-word term is separated from its definition by its colour alone, which
+   is enough. A term several words long is not: it runs straight into the
+   definition and the eye has nowhere to break. Those go in two columns, opted
+   into, since most lists do not need it. */
+.deck-slide .fields.cols{grid-template-columns:auto 1fr; gap:.8rem 1.8rem;
+  max-width:74ch}
+.deck-slide .fields.cols li{display:contents}
+.deck-slide .fields.cols b{text-align:right}
+
+.deck-bar{position:fixed; left:0; right:0; bottom:0; height:3px; background:var(--subtle); z-index:40}
+.deck-bar > i{display:block; height:100%; width:0; background:var(--course-accent)}
+.deck-num{
+  position:fixed; right:1.6vw; bottom:1.6vh; font-size:.85rem; color:var(--warm-gray);
+  z-index:40; font-variant-numeric:tabular-nums;
+}
+.deck-notes{
+  position:fixed; left:0; right:0; bottom:0; max-height:38vh; overflow:auto;
+  display:none; padding:1.1rem 2rem 1.6rem; z-index:50;
+  background:#1d1b18; color:#e8e4dc; font-size:1rem; line-height:1.55;
+  border-top:3px solid var(--course-accent);
+}
+body.notes-on .deck-notes{display:block}
+.deck-notes p{margin:0 0 .6rem; max-width:80ch}
+.deck-help{
+  position:fixed; left:1.6vw; bottom:1.4vh; font-size:.76rem; color:var(--warm-gray);
+  z-index:40; opacity:.5;
+}
+/* Presenter tools. All of it is inert until p or d is pressed, so a student
+   who never presses either sees the deck exactly as it was. */
+
+/* The ink sits above the slide and below the notes panel, so opening the
+   notes covers a drawing rather than the other way round. pointer-events is
+   set from script: off while not inking, or the canvas would eat the clicks
+   that advance and the ones a demo wants. */
+.deck-ink{position:fixed; inset:0; z-index:45; pointer-events:none}
+/* b blanks the screen. A drawing is part of what is on the screen. */
+body.blank .deck-ink{visibility:hidden}
+
+/* The pointer. A mouse arrow is a few dark pixels and disappears on a
+   recording scaled to half size, so while presenting the system cursor is
+   hidden and this stands in for it. Amber with a white ring: the slides are
+   near-white and the dividers are dark green, and neither the term green nor
+   the def gold can be seen against both. */
+body.pointing, body.inking{cursor:none}
+.deck-dot{
+  --dot:clamp(14px, 2.2vh, 26px);
+  position:fixed; left:0; top:0; width:var(--dot); height:var(--dot);
+  margin:calc(var(--dot) / -2) 0 0 calc(var(--dot) / -2);
+  border-radius:50%; background:#E8A33D; border:2px solid #FFF;
+  box-shadow:0 0 0 1px rgba(0,0,0,.35), 0 2px 10px rgba(0,0,0,.35);
+  z-index:70; pointer-events:none; display:none;
+}
+body.pointing .deck-dot, body.inking .deck-dot{display:block}
+/* While inking the dot takes the pen's colour, so the nib says what it will
+   draw before it draws it. Smaller, because it is a nib and not a pointer. */
+body.inking .deck-dot{--dot:clamp(9px, 1.3vh, 15px)}
+
+/* Which mode is on, and what the keys are once it is. Sits where the help
+   line sits, one line above it. */
+.deck-hud{
+  position:fixed; left:1.6vw; bottom:calc(1.4vh + 1.5rem); z-index:40;
+  font-size:.76rem; color:var(--warm-gray); display:flex; align-items:center;
+  gap:.45rem; pointer-events:none;
+}
+.deck-hud:empty{display:none}
+.deck-hud i{
+  width:.62rem; height:.62rem; border-radius:50%; background:#E8A33D;
+  box-shadow:0 0 0 1px rgba(0,0,0,.2);
+}
+.deck-hud span{opacity:.55; margin-left:.35rem}
+
+@media print{
+  body{overflow:visible}
+  .deck-slide{position:static; display:flex; page-break-after:always; height:100vh}
+  .deck-bar,.deck-num,.deck-help,.deck-notes{display:none}
+  .deck-ink,.deck-dot,.deck-hud{display:none}
+}
+/* ---------------------------------------------------------------------------
+   In-class decks (front matter deck: "class"). The video decks above make one
+   claim per slide for a recording; a class deck delivers information to a room
+   that can read, so a slide carries a topic label and dense, scannable blocks:
+   cards in columns, compact tables, short lists. Everything is scoped to
+   body.inclass so the video decks are untouched.
+--------------------------------------------------------------------------- */
+body.inclass{--ic-text:clamp(1.1rem, min(2.05vw, 3.6vh), 2.2rem)}
+body.inclass .deck-slide:not(.part){justify-content:flex-start; align-items:stretch;
+  padding:4.5vh var(--gutter) 5vh; gap:2.2vh}
+body.inclass .deck-slide:not(.part) .head{text-align:left;
+  border-bottom:3px solid var(--course-accent); padding-bottom:1vh}
+body.inclass .deck-slide:not(.part) .say{text-align:left; margin:0;
+  font-size:clamp(1.5rem, min(2.9vw, 5.2vh), 2.9rem); text-wrap:wrap}
+body.inclass .deck-slide .kicker{display:block; font-size:.42em; letter-spacing:.08em;
+  text-transform:uppercase; color:var(--warm-gray); font-weight:600; margin-bottom:.35vh}
+body.inclass .deck-slide .stage{font-size:var(--ic-text); line-height:1.38;
+  justify-content:flex-start; flex:1; min-height:0}
+/* cards in two or three columns */
+body.inclass .cols{display:grid; gap:1.6vh 2vw; align-items:start; width:100%}
+body.inclass .cols.c2{grid-template-columns:repeat(2, minmax(0,1fr))}
+body.inclass .cols.c3{grid-template-columns:repeat(3, minmax(0,1fr))}
+body.inclass .card{background:#f7f9f1; border-left:5px solid var(--course-accent);
+  padding:1.3vh 1.2vw 1.4vh; border-radius:3px}
+body.inclass .card h3{margin:0 0 .6vh; font-size:1.08em; color:var(--course-accent-dark)}
+body.inclass .card p{margin:0 0 .6vh}
+body.inclass .card ul, body.inclass .stage > ul{margin:0; padding-left:1.15em}
+body.inclass .card li, body.inclass .stage > ul li{margin:.25vh 0}
+body.inclass .card .dim{color:var(--warm-gray)}
+body.inclass .card.gold{background:#fbf6ea; border-left-color:#B8860B}
+body.inclass .card.gold h3{color:#8A6508}
+/* compact tables */
+body.inclass .ic-tbl{border-collapse:collapse; width:100%; font-size:.95em}
+body.inclass .ic-tbl th{text-align:left; font-size:.78em; letter-spacing:.05em; text-transform:uppercase;
+  color:var(--warm-gray); border-bottom:2px solid var(--course-accent); padding:.4vh .8vw .4vh 0}
+body.inclass .ic-tbl td{padding:.45vh .8vw .45vh 0; border-bottom:1px solid #e6e0d4; vertical-align:top}
+body.inclass .ic-tbl td.n{font-variant-numeric:tabular-nums; color:var(--def); font-weight:600}
+/* a figure beside text */
+body.inclass .figside{display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);
+  gap:2vw; align-items:start; width:100%}
+body.inclass .figside img, body.inclass .figside video{width:100%; height:auto; display:block;
+  max-height:58vh; object-fit:contain; border:1px solid #e6e0d4}
+body.inclass .wideimg{width:100%; max-height:30vh; object-fit:contain; display:block; margin-top:1.2vh}
+body.inclass .src{font-size:.72em; color:var(--warm-gray); margin-top:.6vh}
+/* a "moment to arrive" slide (Five for Flourishing): the image, full screen */
+body.inclass .deck-slide.arrive{padding:0; justify-content:center; align-items:center; background:#000}
+body.inclass .deck-slide.arrive img{max-width:100vw; max-height:100vh; width:auto; height:auto; display:block}
+/* a sparse overview: one line and a row of pictures to talk over */
+body.inclass .lead{font-size:1.35em; line-height:1.3; margin:1vh 0 3vh; color:var(--ink)}
+body.inclass .trio{display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:2vw; align-items:end}
+body.inclass .trio figure{margin:0}
+body.inclass .trio img{width:100%; height:34vh; object-fit:contain; display:block; border:1px solid #e6e0d4; background:#fff}
+body.inclass .trio figcaption{text-align:center; color:var(--course-accent-dark); font-weight:600; margin-top:1vh}
+/* a dense roster slide: smaller text, section headings between card rows */
+body.inclass .stage.tight{font-size:calc(var(--ic-text) * .74); line-height:1.28}
+body.inclass .stage.tight .card{padding:.9vh .9vw}
+body.inclass .stage.tight .card h3{margin-bottom:.3vh}
+body.inclass .stage.tight .cols{gap:1vh 1.2vw}
+body.inclass .sec{margin:1vh 0 .6vh; font-size:1em; color:var(--warm-gray);
+  text-transform:uppercase; letter-spacing:.06em}
+body.inclass .stage.tight .sec:first-child{margin-top:0}
+body.inclass .qr{display:flex; gap:1.4vw; align-items:center}
+body.inclass .qr p{margin:0 0 .6vh; font-weight:600}
+body.inclass .card .ico{height:1.15em; width:auto; vertical-align:-.2em; margin-right:.25em}
+/* a point slide, after the TCSS 490 decks: no title bar, the main point centred as the
+   heading with a grey line under it, and the content centred below */
+body.inclass .deck-slide.point:not(.part){padding-top:9vh; gap:3vh}
+body.inclass .deck-slide.point:not(.part) .head{text-align:center; border-bottom:0; padding-bottom:0}
+body.inclass .deck-slide.point:not(.part) .say{text-align:center; text-wrap:balance;
+  font-size:clamp(1.8rem, min(3.6vw, 6.4vh), 3.6rem)}
+/* a point slide with a figure: a smaller heading leaves the figure room, since the fit
+   script cannot shrink a figure, only the text beside it */
+body.inclass .deck-slide.point.compact:not(.part){padding-top:5vh; gap:2vh}
+body.inclass .deck-slide.point.compact:not(.part) .say{font-size:clamp(1.5rem, min(3vw, 5.4vh), 3rem)}
+/* point cards, after the TCSS 490 decks: a row of bordered cards under the slide's
+   main point, each a small tag, a title and one sentence */
+body.inclass .pcards{display:grid; gap:1.2vw; width:100%; margin-top:1vh}
+body.inclass .pcards.c3{grid-template-columns:repeat(3, minmax(0,1fr))}
+body.inclass .pcards.c4{grid-template-columns:repeat(4, minmax(0,1fr))}
+body.inclass .pcard{border:1px solid #d9d3c7; border-radius:5px; background:#fff;
+  padding:1.8vh 1.1vw; display:flex; flex-direction:column; gap:.8vh; min-width:0}
+body.inclass .pcard .tag{align-self:flex-start; font-size:.62em; font-weight:700; letter-spacing:.06em;
+  text-transform:uppercase; padding:.15em .5em; border-radius:3px; background:var(--subtle); color:var(--warm-gray)}
+body.inclass .pcard > b{color:var(--course-accent-dark); font-size:1.15em; line-height:1.15}
+body.inclass .pcard > span, body.inclass .pcard > p{color:var(--warm-gray); line-height:1.32; margin:0}
+body.inclass .pcard ul, body.inclass .pcard ol{margin:0; padding-left:1.15em; color:var(--warm-gray); line-height:1.32}
+body.inclass .pcard li{margin:.3vh 0}
+body.inclass .pcard li b{color:var(--ink)}
+body.inclass .pcard .vote{margin-top:.4vh}
+/* one gold card among plain ones */
+body.inclass .pcard.gold{background:#fbf6ea; border-color:#d9c08a}
+body.inclass .pcard.gold > b{color:#8A6508}
+body.inclass .pcard.gold .tag{background:#f1e4c4; color:#8A6508}
+body.inclass .pcol{display:flex; flex-direction:column; gap:1.2vh; min-width:0}
+body.inclass .pcards.c1{grid-template-columns:minmax(0,1fr)}
+body.inclass .pcards.c2{grid-template-columns:repeat(2, minmax(0,1fr))}
+body.inclass .pcard .q{color:var(--ink); font-style:italic}
+/* the row of point cards that says what to do */
+body.inclass .pcards.do .pcard{background:#fbf6ea; border-color:#d9c08a}
+body.inclass .pcards.do .pcard > b{color:#8A6508}
+body.inclass .pcards.do .tag{background:#f1e4c4; color:#8A6508}
+/* a quieter row of point cards under the main row */
+body.inclass .pcards.minor{font-size:.78em; margin-top:1.6vh}
+body.inclass .pcards.minor .pcard{background:#f7f6f2; border-color:#e6e0d4; padding:1.2vh 1vw}
+body.inclass .pcards.minor .pcard > b{color:var(--warm-gray)}
+/* the learning-group roster: one card per group, names listed down the card so a
+   student scans for their own while the details beside it are reviewed */
+body.inclass .groups{display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:1vh .8vw; align-content:start}
+body.inclass .gcard{background:#f7f9f1; border-top:4px solid var(--course-accent); border-radius:3px;
+  padding:.8vh .7vw .9vh; font-size:.86em; line-height:1.28}
+body.inclass .gcard h4{margin:0 0 .4vh; font-size:1.08em; color:var(--course-accent-dark)}
+body.inclass .gcard h4 span{font-weight:400; color:var(--warm-gray); font-size:.8em; margin-left:.3em}
+body.inclass .gcard ul{list-style:none; margin:0; padding:0}
+body.inclass .gcard li{margin:0; white-space:nowrap}
+/* a day-by-day timeline, set large: it is the whole slide */
+body.inclass .timeline{font-size:1.15em}
+body.inclass .timeline td{padding:1.6vh 1.5vw 1.6vh 0}
+body.inclass .timeline td:first-child{white-space:nowrap; width:1%; color:var(--course-accent-dark)}
+body.inclass .stage a{color:var(--course-accent-dark)}
+body.inclass .qr img{width:22vh; height:22vh; display:block}
+/* class 2: figure hosts, channel legend chips, vote cards, and an amber kicker
+   for the slides where the room does something */
+body.inclass .c2fig{width:100%}
+body.inclass .c2fig > svg{display:block; width:100%; height:auto; max-height:62vh}
+body.inclass .c2fig.half > svg{max-height:31vh}
+body.inclass .c2fig .cgd .cgp:not(.c2chart) text{font-size:15px}
+body.inclass .c2key b{display:inline-block; width:.75em; height:.75em; border-radius:50%; vertical-align:-.05em}
+body.inclass .c2key b.head{background:#5F7038}
+body.inclass .c2key b.cross{background:#b0443a}
+body.inclass .c2key b.amber{background:#b8860b}
+body.inclass .c2key b.sq{border-radius:1px}
+body.inclass .c2key i.amber{border-color:#b8860b}
+body.inclass .c2key i.faint{border-color:#cfc8bb}
+body.inclass .card .c2fig{margin:.4vh 0 .6vh}
+body.inclass .c2row{display:grid; grid-template-columns:1fr 1fr; gap:1.2vw; margin-top:.6vh}
+body.inclass .c2row svg{display:block; width:100%; height:auto; max-height:30vh}
+body.inclass .c2fig .cgd{margin:0}
+body.inclass .c2key{display:inline-flex; align-items:center; gap:.35em; margin-right:1.1em; font-weight:600}
+body.inclass .c2key i{display:inline-block; width:1.8em; border-top:3px solid}
+body.inclass .c2key i.head{border-color:#5F7038}
+body.inclass .c2key i.cross{border-color:#b0443a}
+body.inclass .c2key i.chest{border-top-style:dashed; border-color:#3A5F8A}
+body.inclass .c2key i.neck{border-top-style:dotted; border-color:#b8860b}
+body.inclass .vote{display:grid; grid-template-columns:1fr; gap:.8vh; margin-top:1vh}
+body.inclass .vote div{display:flex; align-items:center; gap:1vw; border:2px solid var(--course-accent); border-radius:6px; padding:.6vh 1vw; background:#fff}
+body.inclass .vote b{font-size:1.4em; color:var(--course-accent-dark); min-width:1.2em}
+body.inclass .kicker.act{color:#8A6508}
+/* a slide being measured by the fit script below: laid out, never seen */
+body.inclass .deck-slide.fitting{display:flex; visibility:hidden}
+</style>
+</head>
+<body class="inclass" data-pagefind-ignore="all">
+
+
+<!-- Class 8 (week 10, Assignment 8 Uncertainty Intervals). Every number and figure in the Assignment 8 walk comes from
+     Teaching/TME 310 - Computational Modelling/in-class/class-08/intervals_a8.py ("a8 |"), which runs the example
+     technical report program on the example pack. Styles copied from class-07 (c6vc = centered, c6even = sized for a
+     laptop projecting full screen at 1280 x 720). First half not yet written (Chris, 2026-12-01). -->
+
+<style>
+body.inclass .deck-slide.point.c6mid{justify-content:center}
+.deck-slide.point.c6mid .stage{flex:0 0 auto; margin-top:5vh; align-items:center}
+.deck-slide.point.c6mid .stage:has(> .pcards){height:36vh}
+/* c6vc: the head sits inside the stage, so headline and content center together on the slide;
+   data-fill 0.95 keeps the fit script from shrinking the text */
+.deck-slide.point.c6vc .stage{display:flex; flex-direction:column; justify-content:center}
+.deck-slide.point.c6vc .stage > .head{margin-bottom:2vh}
+.deck-slide pre.c6code{margin:1.4vh auto 0; padding:.7em 1.1em; background:#f4f1ea; border-radius:6px;
+  font-size:.86em; line-height:1.45; white-space:pre; width:max-content; max-width:96%}
+.deck-slide .c6grid{display:grid; grid-template-columns:auto repeat(9, minmax(0,1fr)); gap:.35em .2em;
+  width:96%; margin:2vh auto 0; text-align:center; font-variant-numeric:tabular-nums}
+.deck-slide .c6grid .h{font-weight:700; color:var(--ink-soft, #6b645c)}
+.deck-slide .c6grid .r{text-align:left; font-weight:700; padding-right:.6em}
+.deck-slide .c6grid .n{color:#a3341f}
+.deck-slide .c6grid .sum{border-top:2px solid #3f3b36; padding-top:.25em; font-weight:700}
+.deck-slide .c6stack{display:flex; flex-direction:column; gap:.6vh; width:97%; margin:0 auto;
+  font-size:calc(var(--stage-code) * .74)}
+.deck-slide .c6layer{display:grid; grid-template-columns:minmax(0,.9fr) minmax(0,1.4fr) minmax(0,1.3fr);
+  gap:1.4vw; align-items:center; background:var(--subtle); border-left:4px solid var(--course-accent);
+  border-radius:4px; padding:1vh 1.2vw; text-align:left; line-height:1.25}
+.deck-slide .c6layer .lay{font-weight:700; color:var(--course-accent-dark)}
+.deck-slide .c6layer .term{font-weight:700; color:var(--course-accent-dark)}
+.deck-slide .c6layer.c6cols{background:none; border-left-color:transparent; padding-top:0; padding-bottom:0}
+.deck-slide .c6layer.c6cols span{font-size:.8em; font-weight:700; letter-spacing:.06em; text-transform:uppercase;
+  color:var(--warm-gray); white-space:nowrap}
+.deck-slide .c6choice{font-size:.8em; line-height:1.4; max-width:96%; margin:1.4vh auto 0; padding:.7vh 1.2vw;
+  text-align:left; background:#f3eff8; border-left:.3em solid var(--course-accent); border-radius:.3em; color:var(--ink)}
+.deck-slide .pcol .c6choice{max-width:none; margin:.3vh 0 0; font-size:.9em}
+.deck-slide .c6choice > b{color:var(--course-accent-dark)}
+.deck-slide .c6hint{font-size:.78em; color:var(--warm-gray); max-width:90%; margin:1.2vh auto 0;
+  text-align:center; line-height:1.4}
+.deck-slide .pcol .c6hint{text-align:left; margin:.3vh 0 0; max-width:none}
+.deck-slide .c6hint code{font-family:"SF Mono",Consolas,monospace; color:var(--term); font-weight:600}
+.deck-slide .c6newton{display:grid; grid-template-columns:repeat(4, auto); justify-content:center; gap:1.1vh 3vw;
+  font-family:"SF Mono",Consolas,monospace; font-size:calc(var(--stage-code) * 1.05); color:#3f3b36}
+.deck-slide .c6newton .h{font-family:var(--font-body, sans-serif); font-size:.62em; font-weight:700;
+  letter-spacing:.06em; text-transform:uppercase; color:var(--warm-gray); align-self:end}
+.deck-slide .c6ok{color:var(--term); font-weight:700}
+.deck-slide .c6bad{color:#a3341f; font-weight:700}
+.deck-slide .c6newton.c6meth{font-size:calc(var(--stage-code) * .8); gap:.7vh 2.4vw}
+.deck-slide .c6newton.c6meth > span:nth-child(4n+1){font-family:var(--font-body, sans-serif)}
+.deck-slide table.c6tab{border-collapse:collapse; margin:1vh auto 0; font-size:.95em; line-height:1.3; max-width:96%}
+.deck-slide table.c6tab th{font-size:.78em; font-weight:700; letter-spacing:.04em; text-transform:uppercase;
+  color:var(--warm-gray); text-align:left; padding:0 1.1em .5em 0; border-bottom:2px solid #3f3b36}
+.deck-slide table.c6tab td{padding:.42em 1.1em .42em 0; text-align:left; vertical-align:top; border-bottom:1px solid #e6e0d6}
+.deck-slide table.c6tab td:first-child{font-weight:700; white-space:nowrap}
+.deck-slide table.c6tab tr.grp td{font-size:.8em; letter-spacing:.06em; text-transform:uppercase; padding-top:.8em; border-bottom:none}
+.deck-slide table.c6tab tr.simple td:first-child, .deck-slide table.c6tab tr.grp.simple td{color:#2f6690}
+.deck-slide table.c6tab tr.complex td:first-child, .deck-slide table.c6tab tr.grp.complex td{color:#8A6508}
+.deck-slide table.c6tab.nums td:nth-child(n+2){font-variant-numeric:tabular-nums; text-align:center}
+.deck-slide table.c6tab.nums th:nth-child(n+2){text-align:center; padding-left:1.1em}
+.deck-slide table.c6tab tr.key td{background:#f3eff8}
+.deck-slide ol.c6road{columns:2; column-gap:4vw; width:max-content; max-width:94%; margin:1vh auto 0; text-align:left;
+  font-size:1.15em; line-height:1.55; padding-left:1.6em}
+.deck-slide ol.c6road li{break-inside:avoid; padding-left:.3em}
+.deck-slide ul.c6pts{list-style:none; padding:0; width:max-content; max-width:94%; margin:1.6vh auto 0; align-self:center; text-align:left; line-height:1.5}
+.deck-slide ul.c6pts b{display:inline-block; min-width:5.2em}
+.deck-slide ul.c6pts span{color:var(--warm-gray)}
+/* c6even: slides 3-12, built for a laptop projecting full screen. Every text block on the slide is
+   sized from the stage font the fit script sets, so headline, equations, tables and notes come out
+   about the same size; only figure labels run smaller. */
+body.inclass .deck-slide.point.compact.c6even:not(.part) .say{font-size:1.15em; line-height:1.2}
+.deck-slide.c6even .sub{font-size:1em; margin-top:.6vh}
+.deck-slide.c6even .c6hint{font-size:1em; color:#57514a; max-width:94%}
+.deck-slide.c6even .work{font-size:1em !important}
+.deck-slide.c6even .work.c6eq{font-size:.8em !important; margin:1.6vh auto 0}
+.deck-slide.c6even .c6newton{font-size:1em}
+.deck-slide.c6even .c6newton.c6meth{font-size:.8em}
+.deck-slide.c6even .c6newton .h{font-size:.7em}
+.deck-slide.c6even table.c6tab{font-size:.95em}
+.deck-slide .c6grid.c6lined{gap:0; border:1px solid #cfc8bb}
+.deck-slide .c6grid.c6lined > span{padding:.28em .35em; border-bottom:1px solid #e0d9cc; border-left:1px solid #e0d9cc}
+.deck-slide .c6grid.c6lined > span.h{border-bottom:2px solid #3f3b36; background:#f4f1ea}
+.deck-slide .c6grid.c6lined > span.r{border-left:none; background:#f4f1ea}
+.deck-slide .c6grid.c6six{grid-template-columns:auto repeat(6, minmax(0,1fr)); width:80%}
+.deck-slide .c6grid.c6six > span:nth-child(7n+6), .deck-slide .c6grid.c6six > span:nth-child(7n+7){background:#e3e8d4; font-weight:700; color:#3e4a24}
+.deck-slide .c6big{font-size:1.6em !important}
+.deck-slide .c6grid.c6hl4 > span:nth-child(10n+6){background:#e3e8d4; font-weight:700; color:#3e4a24; border-left:2px solid #5F7038; border-right:2px solid #5F7038}
+.deck-slide.c6even .c6grid{font-size:1em}
+.deck-slide.c6even ul.c6pts span{color:#57514a}
+.deck-slide.c6even pre.c6code{font-size:.86em}
+/* lecture 27's and 28's figure styles, for the figures this deck borrows */
+.cgs .fr7{fill:#fff;stroke:#b0443a;stroke-width:1.2} .cgs .frl{fill:#fff;stroke:#7a7466;stroke-width:.8;opacity:.35}
+.cgs .par{fill:none;stroke:#b0443a;stroke-width:1.4} .cgs .parg{fill:none;stroke:#9b9384;stroke-width:.9;opacity:.7} .cgs .pars{fill:none;stroke:#7a7466;stroke-width:1.3;stroke-dasharray:5 3}
+.cgs .frs{fill:#7a7466;stroke:none} .cgs .shl{stroke:#7a7466;stroke-width:1} .cgs .shp{fill:#7a7466;stroke:#fff;stroke-width:1}
+.cgs .cl{fill:#5b554b;fill-opacity:.4;stroke:none} .cgs .clf{fill:#5b554b;fill-opacity:.14;stroke:none} .cgs .clo{fill:#b0443a;fill-opacity:.7;stroke:none} .cgs .cld{fill:#5F7038;fill-opacity:.45;stroke:none}
+.cgs .rim{fill:none;stroke:#b0443a;stroke-width:1.5} .cgs .bar{fill:#9b9384;fill-opacity:.55;stroke:none} .cgs .barin{fill:#b8860b;fill-opacity:.6;stroke:none}
+.cgs .barh{fill:#8A6508;fill-opacity:.75;stroke:none} .cgs .barf{fill:#5F7038;fill-opacity:.6;stroke:none}
+.cgs .band{fill:#b8860b;fill-opacity:.13;stroke:none} .cgs .band1{fill:#5F7038;fill-opacity:.32;stroke:none} .cgs .band2{fill:#5F7038;fill-opacity:.16;stroke:none}
+.cgs .bell{fill:none;stroke:#2f2a24;stroke-width:1.4} .cgs .endl{stroke:#8A6508;stroke-width:1.4} .cgs .endc{fill:none;stroke:#8A6508;stroke-width:1.6}
+.cgs .endp{fill:#8A6508;stroke:#fff;stroke-width:1} .cgs .val{stroke:#b0443a;stroke-width:2} .cgs .rimseg{stroke:#b0443a;stroke-width:3.5} .cgs text.acc{fill:#8A6508}
+.cgs .aim{stroke:#8A6508;stroke-width:1.2;stroke-dasharray:6 4} .cgs .axl{stroke:#8A6508;stroke-width:2} .cgs .axc{stroke:#7a7466;stroke-width:1.4}
+.cgs .ivin{stroke:#5F7038;stroke-width:2} .cgs .ivout{stroke:#b0443a;stroke-width:2} .cgs .fitpt{fill:#fff;stroke:#b0443a;stroke-width:1.3}
+.cgs .frame{fill:#fff;stroke:#7a7466;stroke-width:1} .cgs .seenpt{fill:var(--course-accent);stroke:#fff;stroke-width:1.2}
+.cgs .run{fill:#9b9384;fill-opacity:.35;stroke:none} .cgs .ivline{stroke:var(--course-accent-dark);stroke-width:2}
+.cgs .bin{fill:#5F7038;fill-opacity:.6;stroke:none} .cgs .bout{fill:#b0443a;fill-opacity:.8;stroke:none} .cgs .bmute{fill:#b9b0a0;fill-opacity:.55;stroke:none}
+.cgs .medline{stroke:#b0443a;stroke-width:1.6} .cgs .claimline{stroke:#b0443a;stroke-width:1.2;stroke-dasharray:6 4}
+.cgs .court{fill:none;stroke:#b9b0a0;stroke-width:1} .cgs .aimline{stroke:#5F7038;stroke-opacity:.35;stroke-width:.7} .cgs .aimlinek{stroke:#2f2a24;stroke-width:1.2;stroke-dasharray:4 3}
+.deck-slide .anim-replay, .deck-slide .sweep-replay{align-self:center; margin-top:.6vh; font:inherit; font-size:.8rem; color:var(--warm-gray); background:none; border:1px solid #d9d3c7; border-radius:4px; padding:.2em .8em; cursor:pointer}
+.deck-slide.full > pre.c6code{margin:0 auto 1vh; font-size:1.1rem}
+.deck-slide .fig-body .fig-eq{font-size:1.05rem}
+/* lecture 29's figure styles, scoped to its figures (lec27/28 use .band differently) */
+figure[data-fig^="lec29"] .cgs .band{fill:#5F7038; fill-opacity:.10; stroke:none}
+figure[data-fig^="lec29"] .cgs path{fill:none}
+figure[data-fig^="lec29"] .cgs .rerun{fill:none; stroke:#b8860b; stroke-width:.8; stroke-opacity:.35}
+figure[data-fig^="lec29"] .cgs .rerun.red{stroke:#b0443a; stroke-opacity:.45}
+figure[data-fig^="lec29"] .cgs .speck{fill:#8a8270; fill-opacity:.45; stroke:none}
+figure[data-fig^="lec29"] .cgs .box{fill:#b8860b; fill-opacity:.10; stroke:#b8860b; stroke-width:1.2}
+figure[data-fig^="lec29"] .cgs .box.b1{fill-opacity:.16}
+figure[data-fig^="lec29"] .cgs .box.b2{fill-opacity:.24}
+figure[data-fig^="lec29"] .cgs .box.faint{fill:none; stroke:#cfc7b8; stroke-dasharray:3 3}
+figure[data-fig^="lec29"] .cgs .box.drag{fill:#b0443a; stroke:#b0443a}
+figure[data-fig^="lec29"] .cgs .dash{stroke-dasharray:5 3}
+.deck-slide .stage .figure.wide[data-fig="lec29-crossing"]{max-width:min(100%,108vh)}
+</style>
+
+<style>
+/* class 7 additions: sim screenshots, two code blocks side by side, one-card votes, centered request list */
+.deck-slide img.c7shot{display:block; margin:0 auto; max-width:94%; max-height:45vh; border-radius:6px;
+  box-shadow:0 1px 8px rgba(0,0,0,.28)}
+.deck-slide .c7link{text-align:center; margin:1.2vh auto 0; font-size:.9em}
+.deck-slide .c7link a{font-family:"SF Mono",Consolas,monospace; font-size:.85em}
+.deck-slide .c7two{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:2vw; width:96%; margin:1.6vh auto 0; text-align:left}
+.deck-slide .c7two pre.c6code{width:auto; max-width:none; margin:0; font-size:.74em}
+.deck-slide .c7two .cap{font-size:.75em; font-weight:700; letter-spacing:.06em; text-transform:uppercase;
+  color:var(--warm-gray); text-align:center; margin-bottom:.6vh}
+.deck-slide .pcards.c1.c7vote{max-width:56%; margin:2vh auto 0}
+.deck-slide ul.c6pts.c7center{text-align:center; list-style:none}
+.deck-slide ol.c6road.c7road{font-size:1em}
+/* drag diagrams, from lecture 24's free-body and direction slides (.fbd there) */
+.deck-slide .c7fbd{display:block; width:100%; height:auto; max-height:34vh; margin:0 auto}
+.deck-slide .c7fbd text{font-family:inherit; font-size:18px; fill:var(--warm-gray)}
+.deck-slide .c7fbd .c7lab{font-size:18px; color:#2f2a24; height:100%; display:flex; align-items:center; white-space:nowrap}
+.deck-slide .c7fbd text.fcap{font-size:15px; font-weight:400; text-transform:none; letter-spacing:0}
+.deck-slide.c6even .work.c6eq.c7small{font-size:.6em !important; margin-top:1vh}
+.deck-slide .c7fbd .ball{fill:#f3e2c2; stroke:#b8860b; stroke-width:1.4}
+.deck-slide .c7fbd .v{stroke:#9b9384; stroke-width:1.6; stroke-dasharray:5 3}
+.deck-slide .c7fbd .g{stroke:#5F7038; stroke-width:2.4}
+.deck-slide .c7fbd .d{stroke:#8A6508; stroke-width:2.4}
+.deck-slide .c7fbd .s{stroke:#2f2a24; stroke-width:2}
+.deck-slide .c7fbd text.g{fill:#5F7038; stroke:none}
+.deck-slide .c7fbd text.d{fill:#8A6508; stroke:none}
+.deck-slide .c7two.c7diag{align-items:center; margin-top:.6vh}
+</style>
+
+<section class="deck-slide arrive">
+  <img src="data/img/f4f/f4f-09.png?v=20261207114957" width="1920" height="1080"
+       alt="Connection time. Form groups of three. Take turns reflecting on the quarter: What were the highlights? What was challenging? What surprised you? What are you ready to say goodbye to. What will you miss? Beside it, a photo of autumn trees in orange and pink over a bench beside a brick building.">
+</section>
+
+<section class="deck-slide part">
+  <div class="head">
+    <p class="course">TME 310 &middot; Computational Physical Modeling</p>
+    <p class="say">Class 8</p>
+  </div>
+</section>
+
+<section class="deck-slide point" data-nofit>
+  <div class="head">
+    <p class="say">Four reminders before the quarter closes on <span class="term">Sunday, December 13</span>.</p>
+  </div>
+  <div class="stage">
+    <div class="pcards c1" style="max-width:72vw; margin:0 auto; font-size:4.4vh; line-height:1.35">
+      <div class="pcard gold">
+        <ul>
+          <li><b>Please fill out the course evaluation.</b> The link for your section is in the December&nbsp;4 announcement on Canvas.</li>
+          <li><b>The final due date is Sunday at 11:59&nbsp;pm.</b></li>
+          <li><b>Check Canvas for incompletes,</b> and resubmit them before then.</li>
+          <li><b>Finish your extra labors.</b> Please see <a href="extra-labor.html">Extra labor</a> for the last stage of each.</li>
+        </ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ Assignment 8: the method (assign-09.html)
+     Every number from Teaching/TME 310 - Computational Modelling/in-class/class-08/intervals_a8.py ("a8 |"),
+     which runs the example technical report program (data/example/code/a8_crossing_intervals.py) on the example
+     pack with its own functions and seed 8. Figures are data/img/class08/c8-*.svg from the same script. -->
+<section class="deck-slide point">
+  <div class="head">
+    <p class="say">Bob wants an <span class="term">interval</span> on where the ball comes down, and he wants its 90% to be true.</p>
+  </div>
+  <div class="stage tight">
+    <div class="pcards c3">
+      <div class="pcard"><span class="tag">the request</span><b>Bob, on the basketball</b>
+        <span><em>"A prediction from the short records is one number, and I have no idea how far to trust it. I want an interval on where the ball comes down through rim height, and I want to be able to say ninety percent and mean it. Build me one on the short records. Then take the shots where you have the whole arc, cut them to the length of the short records, and count how often the ball actually comes down inside its interval."</em></span></div>
+      <div class="pcard gold"><span class="tag">Assignment 8 &middot; extra labor</span><b>What Bob needs back</b>
+        <ul>
+          <li><b>The interval</b> on each short record, at 90%</li>
+          <li><b>What you varied</b>, and what you held fixed</li>
+          <li><b>How many crossings land inside</b>, out of how many shots</li>
+          <li><b>What the count means</b>, if it is not 90%</li>
+        </ul></div>
+      <div class="pcard"><span class="tag">before the next slide</span><b>What questions do you need to answer to better understand this problem?</b>
+        <span>With your group, list them.</span></div>
+    </div>
+    <p class="src">Today we work the problem on the example pack&rsquo;s 12 short records and 23 whole arcs (arc 325 is left out, since part of its flight was filled in), the same records the example reports use.</p>
+  </div>
+</section>
+
+<section class="deck-slide point c6mid" data-nofit>
+  <div class="head">
+    <p class="say">Each phrase in the request asks for something we have to <span class="term">work out</span> before we count.</p>
+  </div>
+  <div class="stage">
+    <div class="c6stack">
+      <div class="c6layer c6cols"><span>The request says</span><span>What it takes to read it</span><span>What he means</span></div>
+      <div class="c6layer"><span class="lay">&ldquo;one number, and I have no idea how far to trust it&rdquo;</span>
+        <span>Each tracked frame is a few centimeters off, so the fit could have come out differently.</span>
+        <span>Rerun the prediction on frames shifted by the <span class="term">tracker&rsquo;s noise</span>, and see how far the answers spread.</span></div>
+      <div class="c6layer"><span class="lay">&ldquo;where the ball comes down through rim height&rdquo;</span>
+        <span>The crossing is a point on the floor plan, so it has two parts.</span>
+        <span>Report it as <span class="term">long or short</span> and <span class="term">left or right</span> of the hoop center.</span></div>
+      <div class="c6layer"><span class="lay">&ldquo;say ninety percent and mean it&rdquo;</span>
+        <span>A 90% interval claims the ball comes down inside it on about 9 shots in 10, so checking it takes many shots.</span>
+        <span>Read a <span class="term">90% interval</span> off the reruns, then <span class="term">check the claim</span>.</span></div>
+      <div class="c6layer"><span class="lay">&ldquo;the whole arc, cut them to the length of the short records&rdquo;</span>
+        <span>The training arcs run past rim height, so we can see where they came down.</span>
+        <span>Cut each arc to the same number of frames <span class="term">after the last push</span>.</span></div>
+      <div class="c6layer"><span class="lay">&ldquo;how often the ball actually comes down inside&rdquo;</span>
+        <span>Many arcs hit the rim or the backboard before rim height.</span>
+        <span>Count on the arcs that come down <span class="term">untouched</span>.</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="deck-slide point compact c6vc" data-fill="0.95">
+  <div class="stage tight">
+    <div class="head">
+      <p class="say">Today we start from Assignments 5 and 6, build <span class="term">new samples</span> of a record, and check the intervals on your own pack.</p>
+    </div>
+    <div class="pcards c4">
+      <div class="pcard"><span class="tag">step 1</span><b>Where does one record say the ball comes down?</b>
+        <span>The steps from Assignments 5 and 6.</span></div>
+      <div class="pcard"><span class="tag">step 2</span><b>How far off is each frame?</b>
+        <span>The tracker&rsquo;s noise, from the header.</span></div>
+      <div class="pcard"><span class="tag">step 3</span><b>How do we build a new sample?</b>
+        <span>Add a new draw of noise to every frame.</span></div>
+      <div class="pcard"><span class="tag">step 4</span><b>How do we get an interval from the samples?</b>
+        <span>Predict on 1,000 samples and keep the middle 900.</span></div>
+      <div class="pcard"><span class="tag">step 5</span><b>What in your pack can check it?</b>
+        <span>Your whole arcs, cut to the same length.</span></div>
+      <div class="pcard"><span class="tag">step 6</span><b>How often does it hold in your pack?</b>
+        <span>Count the balls inside, below and above.</span></div>
+      <div class="pcard"><span class="tag">step 7</span><b>What can your count show?</b>
+        <span>The chance of it if the 90% were true.</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- Steps 1-5 work ball 1144 of the example pack, the ball of this week's videos, cut to a short record. The animated
+     figures are lecture 27's and 28's own (src/standalone/lecture-27-figs.js and lecture-28-figs.js, bundled for this deck
+     by build.py), drawn with the lecture's draws (seed 1144). The static figures and the code numbers come from
+     intervals_a8.py, which runs the example program (seed 8): ball 1144 cut to frames 11..17 (0.44 to 0.68 s), top
+     4.76 m, crossing 1.163 s after the first fitted frame, 66 cm from the center, +60 long, -26 right; interval long
+     +25..+95, right -50..-3; seen +5, -3. The lecture's draws give 0.26..0.96 long and 0.03..0.50 left.
+     Step 1 reviews what earlier assignments built. A5 (assign-06, Model Selection): the release rule and gravity held at
+     9.81. A6 (assign-07, The Rim Crossing): the falling root at rim height, and in, rim or out from the hoop and ball radii
+     (out beyond 22.86 + 11.95 = 34.8 cm). -->
+<section class="deck-slide point c6mid" data-nofit>
+  <div class="head">
+    <p class="say">Getting started is the work of Assignments 5 and 6, which turns one short record into <span class="term">one crossing</span>.</p>
+    <p class="sub">Step 1 of 7 &middot; One prediction</p>
+  </div>
+  <div class="stage">
+    <div class="c6stack">
+      <div class="c6layer c6cols"><span>From</span><span>The step</span><span>On ball 1144, cut to a short record</span></div>
+      <div class="c6layer"><span class="lay">Assignment 5</span>
+        <span>Start the fit once the hand lets go, here on the frame after the <span class="term">last push</span>.</span>
+        <span>7 frames, 0.04 to 0.28&nbsp;s after release</span></div>
+      <div class="c6layer"><span class="lay">Assignment 5</span>
+        <span>Fit lines across the floor and a parabola with <span class="term">g held at 9.81</span>.</span>
+        <span>The ball tops out near 4.8&nbsp;m</span></div>
+      <div class="c6layer"><span class="lay">Assignment 6</span>
+        <span>Solve for the <span class="term">later time</span> the height reaches 3.048&nbsp;m.</span>
+        <span>1.16&nbsp;s after the first fitted frame</span></div>
+      <div class="c6layer"><span class="lay">Assignment 6</span>
+        <span>Compare the distance from the hoop center with the rim and ball radii.</span>
+        <span>66&nbsp;cm, more than 23 + 12, so out</span></div>
+      <div class="c6layer"><span class="lay">New</span>
+        <span>Split the crossing <span class="term">along and across</span> the line from the first kept frame, as recorded, to the hoop.</span>
+        <span>60&nbsp;cm long, 26&nbsp;cm left</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="deck-slide full">
+  <div class="head">
+    <p class="say">The fit of the 7 frames calls ball 1144 out, 66&nbsp;cm from the center, and the ball <span class="term">went in</span>.</p>
+    <p class="sub">Each frame is a few centimeters off, so the fit is off too. Bob wants to know how far off it could be.</p>
+  </div>
+  <div class="stage">
+    <figure class="figure wide" data-fig="lec27-problem"><div class="fig-body"></div></figure>
+  </div>
+</section>
+
+<section class="deck-slide full">
+  <div class="head">
+    <p class="say">Each shot gets its own axes, <span class="term">long</span> along the line from the first fitted frame to the hoop, and <span class="term">right</span> square to it.</p>
+    <p class="sub">Drag acts along the path, so it shows up mostly as long or short, and sideways aim as left or right (left counts as negative right).</p>
+  </div>
+  <div class="stage">
+    <figure class="figure wide" data-fig="lec27-turn"><div class="fig-body"></div></figure>
+  </div>
+</section>
+
+<!-- Header of train.json: tracking_noise vertical 0.0307 m, horizontal 0.0284 m, "measured across the set, not quoted
+     by the vendor; mildly correlated frame to frame". intervals_a8.py: arc 1144's 28 free-flight frames sit 1.84 cm (sd)
+     from their own parabola. -->
+<section class="deck-slide full">
+  <div class="head">
+    <p class="say">If we can make new noise like the tracker&rsquo;s, we can rerun the prediction and <span class="term">see how far the answer moves</span>.</p>
+    <p class="sub">Step 2 of 7 &middot; The noise</p>
+  </div>
+  <div class="stage">
+    <figure class="figure wide" data-fig="lec27-wobble"><div class="fig-body"></div></figure>
+  </div>
+</section>
+
+<section class="deck-slide full">
+  <div class="head">
+    <p class="say">The header of your shots file gives the tracker&rsquo;s noise as a <span class="term">standard deviation</span>, 3.07&nbsp;cm in height and 2.84&nbsp;cm across the floor.</p>
+    <p class="sub"><b>Our choice:</b> those values, with the normal spread, drawn fresh for every frame. On ball 1144 the 28 free-flight heights scatter 1.8&nbsp;cm about their own parabola, so 3&nbsp;cm may be generous for some shots.</p>
+  </div>
+  <div class="stage">
+    <figure class="figure wide" data-fig="lec27-normal"><div class="fig-body"></div></figure>
+  </div>
+</section>
+
+<section class="deck-slide full">
+  <div class="head">
+    <p class="say">A <span class="term">new sample</span> shifts each of the 21 numbers (x, y and z at 7 frames) by its own draw of noise and runs the whole prediction again, unchanged.</p>
+    <p class="sub">Step 3 of 7 &middot; A new sample</p>
+  </div>
+  <div class="stage">
+    <figure class="figure wide" data-fig="lec27-one"><div class="fig-body"></div></figure>
+  </div>
+</section>
+
+<section class="deck-slide full">
+  <div class="head">
+    <p class="say">Your code can add the draws to the recorded frames, and the refit comes out <span class="term">the same</span> as adding them to the fitted parabola.</p>
+  </div>
+<pre class="c6code">zk = z + 0.0307 * rng.standard_normal(len(z))
+xk = x + 0.0284 * rng.standard_normal(len(x))
+yk = y + 0.0284 * rng.standard_normal(len(y))</pre>
+  <div class="stage">
+    <figure class="figure wide" data-fig="lec27-shortcut"><div class="fig-body"></div></figure>
+  </div>
+</section>
+
+<section class="deck-slide full">
+  <div class="head">
+    <p class="say">A thousand new samples spread ball 1144&rsquo;s crossing over most of a meter, and <span class="term">954 of them are out</span>.</p>
+    <p class="sub">Step 4 of 7 &middot; An interval from the samples</p>
+  </div>
+<pre class="c6code">tc, xc, yc = crossing(t, xk, yk, zk)      # once for each of 1,000 samples</pre>
+  <div class="stage">
+    <figure class="figure wide" data-fig="lec27-cloud"><div class="fig-body"></div></figure>
+  </div>
+</section>
+
+<section class="deck-slide full">
+  <div class="head">
+    <p class="say">Turned into the shot&rsquo;s axes, the cloud is <span class="term">longest along the line</span> to the hoop.</p>
+    <p class="sub">Each sample&rsquo;s crossing is split the same way as the fit&rsquo;s, along and across the line from the recorded first frame.</p>
+  </div>
+  <div class="stage">
+    <figure class="figure wide" data-fig="lec27-rotate"><div class="fig-body"></div></figure>
+  </div>
+</section>
+
+<!-- intervals_a8.py: ball 1144 cut, sorted samples (example program, seed 8); the 51st and 950th: long +25 and +95 cm,
+     right -50 and -3 cm. Lecture 27's draws (seed 1144): 0.26 to 0.96 m long, 0.50 to 0.03 m left. -->
+<section class="deck-slide point compact c6vc c6even" data-fill="0.95">
+  <div class="stage tight">
+    <div class="head">
+      <p class="say">Sorted, the <span class="term">middle 900</span> samples span the 90% interval: 25 to 95&nbsp;cm long, and 3 to 50&nbsp;cm left.</p>
+    </div>
+    <img style="display:block; margin:0 auto; max-width:98%; max-height:44vh" src="data/img/class08/c8-sort-1144.svg?v=20261207114957"
+         alt="Two panels, the 1,000 samples of ball 1144 sorted from lowest to highest crossing, long or short on the left and left or right on the right. The lowest 50 and highest 50 are gray and the middle 900 green, with dashed lines at the interval's ends: plus 25 and plus 95 cm along the line, minus 50 and minus 3 cm across it.">
+    <p class="c6choice"><b>Our choice:</b> 1,000 samples, leaving out 50 at each end. The video&rsquo;s draws gave 26 to 96&nbsp;cm. A new set of draws moves the ends by about a centimeter.</p>
+  </div>
+</section>
+
+<!-- intervals_a8.py: the 12 short records; median width 67 cm long/short, 45 cm left/right. A clean make is within 10.9 cm
+     of the center, a band 21.8 cm wide. -->
+<section class="deck-slide point compact c6vc c6even" data-fill="0.95">
+  <div class="stage tight">
+    <div class="head">
+      <p class="say">The same steps on the 12 short records give intervals a median <span class="term">67&nbsp;cm</span> wide along the line and 45&nbsp;cm across it, three times and twice the 22&nbsp;cm band where the ball goes in clean.</p>
+    </div>
+    <img style="display:block; margin:0 auto; max-width:98%; max-height:52vh" src="data/img/class08/c8-twelve.svg?v=20261207114957"
+         alt="Two panels, one row per short record, each with its fitted crossing as a dot and its 90% interval as a bar: long or short on the left, left or right on the right. A green band 22 cm wide around zero marks where the ball goes in clean. Every bar is wider than the band, and on several records the bar lies wholly past it.">
+  </div>
+</section>
+
+<!-- intervals_a8.py: 23 arcs (325 left out, filled in) cut 7 frames after the last push. Untouched (free flight runs to
+     within half a window of the crossing): 163, 583, 541, 662, 1144, 1283, 1307, 693. Arc 1144: 55 frames, kept 11 to 17,
+     crossing between frames 39 and 40. -->
+<section class="deck-slide point compact c6vc c6even" data-fill="0.95">
+  <div class="stage tight">
+    <div class="head">
+      <p class="say">To check an interval on a whole arc, cut it to the same 7 frames, and the rest shows <span class="term">where the ball came down</span>.</p>
+      <p class="sub">Step 5 of 7 &middot; The check in your pack</p>
+    </div>
+    <img style="display:block; margin:0 auto; max-width:98%; max-height:42vh" src="data/img/class08/c8-cut.svg?v=20261207114957"
+         alt="Arc 1144 of the example pack, height against time. Gray open circles rise to the last push at about 0.40 s, marked by a dotted line; seven gold frames are kept as a short record would be, and the rest of the arc, in blue open circles, rises over the top and falls through rim height at about 1.58 s, where a dark dot marks where the ball came down.">
+    <p class="c6choice"><b>Our choice:</b> cut every whole arc 7 frames after its last push, the median of the short records.</p>
+  </div>
+</section>
+
+<section class="deck-slide full">
+  <div class="head">
+    <p class="say">With no frame at rim height, the crossing is read off <span class="term">a straight line</span> between the frames either side of it.</p>
+    <p class="sub"><b>Our choice:</b> only the arcs whose height keeps falling at close to g until then, 8 of 23 in the example pack (your pack will likely give a different count).</p>
+  </div>
+  <div class="stage">
+    <figure class="figure wide" data-fig="lec28-interp"><div class="fig-body"></div></figure>
+  </div>
+</section>
+
+<section class="deck-slide full">
+  <div class="head">
+    <p class="say">Ball 1144 came down 5&nbsp;cm long, through the hoop and <span class="term">short of its whole interval</span>.</p>
+    <p class="sub">A 90% interval is allowed to miss one ball in ten, so we need a count over many arcs to tell whether this miss is unusual.</p>
+  </div>
+  <div class="stage">
+    <figure class="figure wide" data-fig="lec28-problem"><div class="fig-body"></div></figure>
+  </div>
+</section>
+
+<!-- intervals_a8.py: seen inside 7 of 8 along (1 below: 1144, interval +25 to +95, seen +5) and 7 of 8 across
+     (1 above: 1144, interval -50 to -3, seen -3, by under a centimeter). -->
+<section class="deck-slide point compact c6vc c6even" data-fill="0.95">
+  <div class="stage tight">
+    <div class="head">
+      <p class="say">In the example pack the ball came down inside its interval on <span class="term">7 of 8</span> arcs each way, and ball 1144 is the one miss both ways, across the line by under a centimeter.</p>
+      <p class="sub">Step 6 of 7 &middot; The count in your pack</p>
+    </div>
+    <img style="display:block; margin:0 auto; max-width:98%; max-height:48vh" src="data/img/class08/c8-count.svg?v=20261207114957"
+         alt="Two panels, along the line and across it, one bar per untouched arc of the example pack: the 90% interval drawn relative to where the ball came down, so a bar that crosses zero holds the ball. Seven of eight bars are green in each panel. Arc 1144's bar is red in both: along the line it lies 20 to 90 cm above zero, and across it it stops just short of zero.">
+    <p class="c6choice">Where the ball came down is itself read off noisy frames and can be a few centimeters out (see Looking back, at the end), so a miss by under a centimeter may not be a real miss.</p>
+  </div>
+</section>
+
+<!-- intervals_a8.py: binomial, 8 shots at a true 90%: 8 inside 43%, 7 38%, 6 or fewer 19%; simulated (seed 7, 100,000
+     draws): 7 or fewer 57%. -->
+<section class="deck-slide point compact c6vc c6even" data-fill="0.95">
+  <div class="stage tight">
+    <div class="head">
+      <p class="say">If the intervals were exactly 90%, 8 arcs would still show 6 or fewer inside <span class="term">one time in five</span>, so a count from one pack cannot settle the claim.</p>
+      <p class="sub">Step 7 of 7 &middot; What your count can show</p>
+    </div>
+    <img style="display:block; margin:0 auto; max-width:90%; max-height:36vh" src="data/img/class08/c8-chance.svg?v=20261207114957"
+         alt="A bar chart of the chance that a given number of 8 arcs come down inside their interval when each does with chance 0.9: 43% for all 8, 38% for 7, 15% for 6, and smaller bars below that. 6 or fewer together: 19%.">
+<pre class="c6code">n, inside = 8, 7                       # your untouched arcs, and how many held
+draws = rng.random((100000, n)) &lt; 0.90
+print(np.mean(draws.sum(axis=1) <= inside))   # 0.57 for 7 of 8</pre>
+  </div>
+</section>
+
+<!-- ============================================================ looking back -->
+<!-- intervals_a8.py "a8 | frames": the 8 untouched arcs cut at 7 (the cut above), 10, 13, 16, 19, 22 frames after the
+     last push and at the whole flight (25 to 29 frames), the example program's interval() with its own seed (10).
+     Along the line: median width 68, 38, 24, 16, 12, 9, 6 cm; median miss 17, 16, 10, 9, 6, 5, 4 cm; inside 7, 5, 6, 4, 3, 2, 2 of 8.
+     Across: inside 7, 7, 7, 6, 4, 4, 4. Whole flight, prediction minus seen along: 9, -1, 4, 0, 5, -4, 5, 5 cm. -->
+<section class="deck-slide point compact c6vc c6even" data-fill="0.95">
+  <div class="stage tight">
+    <div class="head">
+      <p class="say">With more frames the interval narrows from 68 to 6&nbsp;cm along the line, faster than the prediction closes in on the ball, so it tends to hold <span class="term">fewer balls</span>.</p>
+      <p class="sub">Looking back &middot; What happens as we add frames?</p>
+    </div>
+    <img style="display:block; margin:0 auto; max-width:94%; max-height:44vh" src="data/img/class08/c8-frames.svg?v=20261207114957"
+         alt="Along the line, for the example pack's 8 untouched arcs cut at 7, 10, 13, 16, 19 and 22 frames after the last push and at the whole flight: the median width of the 90% interval falls 68, 38, 24, 16, 12, 9, 6 cm, and the median distance from the prediction to where the ball came down falls 17, 16, 10, 9, 6, 5, 4 cm, both labeled. The balls inside their interval along the line: 7, 5, 6, 4, 3, 2 and 2 of 8.">
+    <p class="c6choice">The same 8 untouched arcs, cut later after the last push, with 1,000 new samples at each cut. The samples carry only the tracker&rsquo;s noise, and the miss also carries the reading&rsquo;s own error and what the parabola leaves out, such as drag. At the whole flight, 25 to 29 frames, the interval holds 2 of the 8 balls along the line and 4 across.</p>
+  </div>
+</section>
+
+<!-- whole flight, intervals_a8.py "a8 | frames whole flight": median miss 4 cm along (max 9), 3 across (max 6).
+     Signed along (prediction minus seen): 9.1, -0.8, 4.4, -0.0, 5.2, -4.0, 4.8, 4.5 cm, 5 of 8 long (drag?). The reading's own error is lecture 29's lec29-crossing figure (377 made-up shots, 9 in 10 within -5..+5 along, -4..+4 across). -->
+<section class="deck-slide full">
+  <div class="head">
+    <p class="say">By 22 frames the interval is about as small as <span class="term">the reading&rsquo;s own error</span>, so where the ball was read to come down can no longer check it.</p>
+    <p class="sub">Red: on made-up shots whose crossing is known, 9 readings in 10 fall inside this 10 by 8&nbsp;cm box. Filled: the 90% interval at 22 frames (the median on the course&rsquo;s 391 shots), 9 by 6&nbsp;cm. Fit to the whole flight with g held, our prediction misses by a median 4&nbsp;cm, inside the red box.</p>
+  </div>
+  <div class="stage">
+    <figure class="figure wide" data-fig="lec29-crossing"><div class="fig-body"></div></figure>
+  </div>
+</section>
+
+<!-- intervals_a8.py: all 23 cut arcs against the whole flight fitted with gravity free (the example program's "answer"):
+     along 18 of 23 inside, 4 below (ball short), 1 above; across 22 of 23. The Coverage notes page counts 391 course training
+     shots: across 90.5%, along 57.8% with 157 of 165 misses short; with drag 73.1%. -->
+<section class="deck-slide point compact c6vc" data-fill="0.95">
+  <div class="stage tight">
+    <div class="head">
+      <p class="say">On all 23 arcs of the example pack, checked against a fit to the whole flight, 4 of the 5 misses along the line come down <span class="term">short</span>.</p>
+      <p class="sub">Looking back &middot; What can Bob quote?</p>
+    </div>
+    <img style="display:block; margin:0 auto; max-width:96%; max-height:40vh" src="data/img/class08/c8-count23.svg?v=20261207114957"
+         alt="Two panels, along the line and across it, one bar per arc of the example pack's 23: the 90% interval drawn relative to where a fit to the whole flight puts the crossing. Along the line 18 bars are green and 5 red, 4 of them above zero (the ball came down short) and 1 below. Across the line 22 are green and 1 red.">
+    <p class="c6choice"><b>For Bob:</b> across the line he can likely quote the 90%. Along it the misses lean short, as drag would make them, and the Coverage page finds the same on 391 course shots, with 58% inside along the line.</p>
+  </div>
+</section>
+
+<!-- ============================================================ your report
+     Values from intervals_a8.py and the example program; starting one frame later moves the value a median 6 cm along
+     the line and 5 cm across it (a8_crossing_intervals.py). -->
+<section class="deck-slide point">
+  <div class="head">
+    <p class="say">We made a <span class="term">choice</span> at each of the seven steps, and your report should state each of yours.</p>
+  </div>
+  <div class="stage">
+    <div class="pcards c2">
+      <div class="pcard"><span class="tag">Assignment 8</span><b>Our choice at each of the seven steps</b>
+        <ol>
+          <li><b>One prediction.</b> The frames after the last push, lines and a parabola with g = 9.81, the later root at 3.048&nbsp;m, split along and across the line to the hoop.</li>
+          <li><b>The noise.</b> The header&rsquo;s 3.07&nbsp;cm in height and 2.84&nbsp;cm across the floor.</li>
+          <li><b>A new sample.</b> The recorded frames plus a fresh draw for every coordinate.</li>
+          <li><b>The interval.</b> The middle 900 of 1,000 samples.</li>
+          <li><b>The check.</b> Your whole arcs cut 7 frames after the last push, read off the frames where the ball comes down untouched.</li>
+          <li><b>The count.</b> 7 of 8 inside each way in the example pack.</li>
+          <li><b>What it shows.</b> The chance of your count if the intervals hold 90%.</li>
+        </ol></div>
+      <div class="pcard gold"><span class="tag">Assignment 8</span><b>Four limits of the evidence</b>
+        <ul>
+          <li>The header says the noise is mildly correlated frame to frame, and the samples draw each frame on its own.</li>
+          <li>The samples hold the first fitted frame fixed, and starting one frame later moves the crossing about 6&nbsp;cm.</li>
+          <li>The parabola leaves out drag, and the samples add only the tracker&rsquo;s noise, so they cannot move the crossing short the way drag does.</li>
+          <li>One pack holds too few untouched arcs to check a 90% claim.</li>
+        </ul>
+        <span>Please see the <a href="reports-09.html">example reports</a>.</span></div>
+    </div>
+  </div>
+</section>
+
+
+<div class="deck-bar"><i></i></div>
+<div class="deck-num">1</div>
+<div class="deck-help">&larr; &rarr; move &nbsp;·&nbsp; n notes &nbsp;·&nbsp; b blank &nbsp;·&nbsp; p pointer &nbsp;·&nbsp; d draw</div>
+<div class="deck-notes"></div>
+
+
+<script>
+/* Size the text on in-class slides. One fixed size leaves the sparse slides half
+   empty; sizing each slide to fill makes the text jump from slide to slide. So
+   each slide's largest fitting size is found (by bisection, content filling at
+   most FILL of the space below the title), the deck takes the median of those,
+   and every slide uses that shared size unless its own content needs smaller.
+   Slides other than the current one are display:none and measure as zero, so
+   each is shown unseen (.fitting) while it is measured. */
+(function () {
+  var FILL = 0.85, CAP_VH = 7;
+  /* the stage is a fixed-height flex item, so its own scrollHeight never drops
+     below its height; what counts is how far down the last block reaches */
+  function fits(st) {
+    var top = st.getBoundingClientRect().top, bottom = top;
+    for (var c = st.firstElementChild; c; c = c.nextElementSibling)
+      bottom = Math.max(bottom, c.getBoundingClientRect().bottom);
+    /* a slide whose figure cannot shrink may claim more of the space with
+       data-fill on its section, or its text is squeezed to the minimum */
+    var sl = st.closest(".deck-slide"), fill = parseFloat(sl && sl.dataset.fill) || FILL;
+    if (bottom - top > st.clientHeight * fill || st.scrollWidth > st.clientWidth + 1) return false;
+    /* a name on a group card stays on one line, so the text stops growing
+       before the longest name would overrun its card */
+    var names = st.querySelectorAll(".gcard li");
+    for (var i = 0; i < names.length; i++)
+      if (names[i].scrollWidth > names[i].clientWidth + 1) return false;
+    return true;
+  }
+  function measure(sl, fn) {
+    var on = sl.classList.contains("on");
+    if (!on) sl.classList.add("fitting");
+    var r = fn();
+    if (!on) sl.classList.remove("fitting");
+    return r;
+  }
+  function largest(st) {
+    st.style.fontSize = "";
+    var base = parseFloat(getComputedStyle(st).fontSize);
+    var lo = base * 0.5, hi = Math.max(base, innerHeight * CAP_VH / 100);
+    st.style.fontSize = hi + "px";
+    if (fits(st)) return hi;
+    for (var i = 0; i < 14; i++) {
+      var mid = (lo + hi) / 2;
+      st.style.fontSize = mid + "px";
+      if (fits(st)) lo = mid; else hi = mid;
+    }
+    return lo;
+  }
+  function fitAll() {
+    var stages = [], sizes = [];
+    /* data-nofit marks a slide whose stage is sized in --stage-code alone, so its
+       measured size says nothing and would drag the median down */
+    document.querySelectorAll(".deck-slide:not(.part):not(.arrive):not([data-nofit])").forEach(function (sl) {
+      var st = sl.querySelector(".stage");
+      if (!st) return;
+      stages.push(st);
+      sizes.push(measure(sl, function () { return largest(st); }));
+    });
+    if (!sizes.length) return;
+    var sorted = sizes.slice().sort(function (a, b) { return a - b; });
+    var shared = sorted[Math.floor((sorted.length - 1) / 2)];
+    stages.forEach(function (st, i) { st.style.fontSize = Math.min(shared, sizes[i]) + "px"; });
+  }
+  addEventListener("load", fitAll);
+  /* refit once the new size has settled (entering full screen fires resize
+     before the layout has its final height) */
+  var raf = 0;
+  addEventListener("resize", function () {
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(function () { raf = requestAnimationFrame(fitAll); });
+  });
+  if (document.fonts) document.fonts.ready.then(fitAll);
+})();
+</script>
+
+<script type="module" src="js/bundle/class-08.js?v=20261207114957"></script>
+</body>
+</html>
