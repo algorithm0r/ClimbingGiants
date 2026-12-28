@@ -1,0 +1,1051 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Setting Up to Build a Web Game with an AI Agent</title>
+<style>
+:root{
+  --bg:#FAFAF7; --subtle:#F0F0EB; --ink:#191919; --gray:#5f5f5c; --rule:#D9D8D2;
+  --term:#4B2E83;            /* UW purple: the one word to look at */
+  --term-soft:rgba(75,46,131,.10);
+  --gold:#E8B23A; --gold-soft:rgba(232,178,58,.22);
+  --ok:#2E7D4F; --bad:#C0392B; --warn:#D9822B;
+  --night:#14121c; --night2:#1f1c2b;
+  --mono:"Cascadia Mono","Cascadia Code",Consolas,"Roboto Mono",monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:#0d0c12; color:var(--ink); overflow:hidden;
+  font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,system-ui,sans-serif; -webkit-font-smoothing:antialiased}
+body.blank .deck{visibility:hidden}
+
+/* The stage */
+.deck{position:fixed; left:50%; top:50%; width:1600px; height:900px; transform-origin:0 0; background:var(--bg); overflow:hidden}
+.s{position:absolute; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; gap:30px; padding:50px 80px 64px}
+.s.on{display:flex}
+.s.dark{background:var(--night); color:#F4F1E8}
+.say{margin:0; max-width:1340px; text-align:center; text-wrap:balance; font-size:50px; line-height:1.14; font-weight:700; letter-spacing:-.01em}
+.sub{margin:-12px 0 0; max-width:1240px; text-align:center; text-wrap:balance; font-size:27px; line-height:1.38; color:var(--gray)}
+.dark .sub{color:#C9C4B6}
+.t{color:var(--term)} .dark .t{color:#C9B6F2}
+.gold{color:#B8860B}
+code,.mono{font-family:var(--mono)}
+.say code,.sub code{font-size:.9em; background:var(--subtle); padding:.02em .25em; border-radius:4px}
+.dark .sub code{background:#2a2638}
+.sec{position:absolute; left:28px; top:20px; font-size:17px; letter-spacing:.08em; text-transform:uppercase; color:#8b8a84; font-weight:600}
+.dark .sec{color:#8f89a3}
+/* Which game a slide shows, bottom left. The demo videos carry the same label.
+   "Magic Village Builder" is a working title: find and replace it in this file to rename it. */
+.whichgame{position:absolute; left:28px; bottom:14px; z-index:5; display:flex; gap:10px; align-items:center}
+.whichgame span{height:34px; padding:0 15px; border-radius:8px; display:inline-flex; align-items:center; gap:9px; font-size:20px; font-weight:700; color:#fff; white-space:nowrap}
+.whichgame small{font-size:16px; font-weight:400; opacity:.9}
+.whichgame .wu{background:#4B2E83} .whichgame .mv{background:#2E7D4F} .whichgame .st{background:#3F6E94}
+.dark .whichgame .wu{background:#6A4BB0}
+.mvname{color:#8FD9AE; font-weight:600}
+/* Push to GitHub: the empty repo and the prompt on the left, the filled repo on the right */
+.gh{display:grid; grid-template-columns:600px 70px 640px; gap:20px; align-items:center}
+.gh .l{display:flex; flex-direction:column; gap:22px}
+.gh .bw{box-shadow:0 14px 34px rgba(20,18,28,.14); border-radius:12px; overflow:hidden; background:#fff; border:1px solid var(--rule)}
+.gh .bar{background:#E9E8E3; padding:9px 16px; font-family:var(--mono); font-size:18px; color:#444}
+.gh .fm{padding:18px 22px; display:flex; flex-direction:column; gap:13px; font-size:21px}
+.gh .fm div{display:flex; justify-content:space-between; align-items:center}
+.gh .fm .v{font-family:var(--mono); border:1px solid var(--rule); border-radius:7px; padding:4px 12px}
+.gh .fm .off{border-color:var(--gold); background:var(--gold-soft); font-weight:700}
+.gh .fm .go{align-self:flex-end; background:#2E7D4F; color:#fff; font-weight:600; border-radius:7px; padding:7px 16px}
+.gh .ask{background:#F0EEF7; border:1px solid #D8D0EA; border-radius:14px; padding:16px 20px; font-size:22px; line-height:1.4}
+.gh .ask small{display:block; color:var(--gray); font-size:16px; margin-bottom:4px}
+.gh .ar{font-size:54px; color:var(--gold); text-align:center}
+.gh .rp{font-size:21px}
+.gh .rp .hd{padding:14px 20px; font-weight:700; color:var(--term); border-bottom:1px solid var(--rule); font-size:23px}
+.gh .rp .rw{display:grid; grid-template-columns:1fr auto; padding:8px 20px; border-bottom:1px solid var(--subtle); font-family:var(--mono); font-size:19px}
+.gh .rp .rw span{color:var(--gray); font-family:"Segoe UI",sans-serif; font-size:17px}
+.ph{display:inline-block; font-size:15px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:#fff; background:var(--warn); border-radius:4px; padding:3px 9px}
+
+/* Entry animation: the visual is there at once, the words arrive after it. */
+.s.on .rise{animation:rise .7s cubic-bezier(.2,.7,.2,1) both; animation-delay:var(--d,0s)}
+.s.on .pop{animation:pop .5s cubic-bezier(.2,.9,.3,1.3) both; animation-delay:var(--d,0s)}
+.s.on .fade{animation:fade .8s ease both; animation-delay:var(--d,0s)}
+@keyframes rise{from{opacity:0; transform:translateY(22px)}to{opacity:1; transform:none}}
+@keyframes pop{from{opacity:0; transform:scale(.85)}to{opacity:1; transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+/* Builds: hidden until the right arrow reaches them. */
+[data-b]{transition:opacity .45s ease, transform .45s ease}
+[data-b]:not(.b-on){opacity:0; transform:translateY(14px); pointer-events:none}
+
+/* Browser window */
+.bw{background:#fff; border-radius:12px; box-shadow:0 14px 40px rgba(20,18,28,.22), 0 0 0 1px rgba(0,0,0,.08); overflow:hidden; display:flex; flex-direction:column}
+.bw .bar{height:46px; background:#E9E8E3; display:flex; align-items:center; gap:10px; padding:0 14px; flex:none}
+.bw .dots{display:flex; gap:7px}
+.bw .dots i{width:12px; height:12px; border-radius:50%; background:#c9c7bf}
+.bw .addr{flex:1; height:30px; border-radius:15px; background:#fff; display:flex; align-items:center; padding:0 14px; font-size:17px; color:#444; font-family:var(--mono); white-space:nowrap; overflow:hidden}
+.bw .addr b{font-weight:400; color:#999}
+.bw .body{position:relative; flex:1; background:#1d1b26; display:flex; align-items:center; justify-content:center; overflow:hidden}
+canvas.px{image-rendering:pixelated; display:block}
+
+/* Code cards */
+.code{background:#1E1C27; color:#E8E4D8; border-radius:10px; padding:18px 22px; font-family:var(--mono); font-size:21px; line-height:1.5; white-space:pre; text-align:left; box-shadow:0 10px 30px rgba(20,18,28,.18)}
+.code .fn-name{display:block; font-size:15px; color:#9d97b3; margin:-4px 0 8px; letter-spacing:.04em}
+.k{color:#C9A0FF} .str{color:#9FDB8A} .c{color:#8a8599} .n{color:#F5C46B} .tag{color:#7FC8F8} .at{color:#F2A77B}
+.hl{background:rgba(232,178,58,.25); border-radius:3px; box-shadow:0 0 0 3px rgba(232,178,58,.25)}
+
+/* File chips */
+.file{display:flex; align-items:center; gap:12px; font-family:var(--mono); font-size:22px; background:#fff; border:1px solid var(--rule); border-radius:8px; padding:10px 16px}
+.file i{width:30px; height:36px; border-radius:3px 9px 3px 3px; flex:none; display:grid; place-items:center; font-style:normal; font-size:11px; font-weight:800; color:#fff; font-family:"Segoe UI",sans-serif}
+.f-html i{background:#E2603B} .f-css i{background:#3A7BD5} .f-js i{background:#D9A520} .f-md i{background:#5B5B66} .f-dir i{background:#E8B23A; border-radius:3px}
+
+/* Terminal */
+.tm{background:#0C0C10; color:#DADADA; font-family:var(--mono); font-size:20px; line-height:1.5; border-radius:10px; padding:16px 20px; white-space:pre; text-align:left; box-shadow:0 10px 30px rgba(20,18,28,.25); overflow:hidden}
+.tm .p{color:#7FC8F8} .tm .ok{color:#9FDB8A} .tm .dim{color:#8a8a8a}
+.caret::after{content:"▋"; animation:blink 1s steps(1) infinite; color:#ccc; margin-left:2px}
+@keyframes blink{50%{opacity:0}}
+
+/* Generic image frames */
+.shot{border-radius:10px; box-shadow:0 14px 40px rgba(20,18,28,.22), 0 0 0 1px rgba(0,0,0,.08); display:block}
+.pix{image-rendering:pixelated}
+
+/* ---------- Slide-specific ---------- */
+/* Cover */
+#cover video{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter:saturate(1.05)}
+#cover .veil{position:absolute; inset:0; background:linear-gradient(180deg, rgba(20,18,28,0) 35%, rgba(20,18,28,.78) 72%, rgba(20,18,28,.95))}
+#cover .words{position:absolute; left:90px; right:90px; bottom:80px; text-align:left}
+#cover .course{font-size:22px; letter-spacing:.1em; text-transform:uppercase; color:var(--gold); font-weight:700; margin:0 0 14px}
+#cover .say{text-align:left; font-size:64px; max-width:1200px; color:#fff}
+
+/* Series strip */
+.strip{display:grid; grid-template-columns:repeat(4, 330px); gap:22px}
+.ep{position:relative; height:230px; border-radius:12px; background:#fff; border:1px solid var(--rule); overflow:hidden; display:flex; flex-direction:column}
+.ep .pic{flex:1; position:relative; background:var(--night2); display:flex; align-items:center; justify-content:center; overflow:hidden}
+.ep .lab{height:62px; display:flex; align-items:center; gap:12px; padding:0 14px; font-size:21px; font-weight:600; line-height:1.15}
+.ep.now{border:3px solid var(--term); box-shadow:0 0 0 6px var(--term-soft)}
+.spr{background-repeat:no-repeat; image-rendering:pixelated}
+.walk2{width:144px; height:144px; background-size:864px 1152px; animation:walkcyc .6s steps(6) infinite}
+@keyframes walkcyc{from{background-position-x:0}to{background-position-x:-864px}}
+
+/* Example game */
+#example .shot{width:1000px}
+#example .inset{position:absolute; right:70px; bottom:290px; width:330px; border-radius:8px; box-shadow:0 10px 30px rgba(0,0,0,.45)}
+
+/* Game stacks grid: columns are stacks, rows are roles */
+.stk{display:grid; grid-template-columns:230px 205px 205px 205px 205px 205px 205px; grid-template-rows:52px repeat(5, 60px) 78px; gap:8px 10px; align-items:stretch; font-family:"Segoe UI",sans-serif;
+  transform-origin:1520px 240px; transition:grid-template-columns 1s cubic-bezier(.3,.7,.2,1), transform 1.1s cubic-bezier(.3,.7,.2,1)}
+.stk .hd code{font-family:var(--mono); font-size:.9em}
+.stk .hd{background:var(--c); color:#fff; font-weight:700; font-size:22px; border-radius:8px; padding:10px 12px; text-align:center; transition:opacity .6s, font-size .8s}
+.stk .rl{font-size:19px; font-weight:700; color:var(--ink); display:flex; align-items:center; line-height:1.2}
+.stk .cl{background:#fff; border:1px solid var(--rule); border-radius:8px; padding:8px 12px; font-size:18px; line-height:1.25; color:#333;
+  display:flex; align-items:center; justify-content:center; text-align:center; min-height:46px; transition:opacity .45s ease, transform .45s ease, font-size .8s, background .6s, border-color .6s}
+.stk [data-b]{transition-delay:calc(var(--i, 0) * .06s)}
+.stk .cl code{font-family:var(--mono); font-size:.88em; color:var(--term)}
+.stk .cc{margin-top:10px}
+.stk .rl.cc{color:var(--term)}
+.stk .cl.cc span{display:flex; gap:12px}
+.dot{display:inline-block; width:20px; height:20px; border-radius:50%; border:2px solid var(--term); box-sizing:border-box; vertical-align:-2px}
+.dot.f{background:var(--term)}
+.dot.h{background:linear-gradient(90deg, var(--term) 50%, transparent 50%)}
+/* Zoom to the browser columns' Claude Code row, then focus on those columns, then on ours */
+.stk.pick{transform:scale(1.15)}
+.stk.pick :is(.hd,.cl):not(.web){opacity:.3}
+.stk.pick .rl{opacity:0}
+.stk .rl{transition:opacity .45s ease, transform .45s ease}
+.stk.pick .cl.web.cc{border-color:var(--term); box-shadow:0 0 0 3px var(--term)}
+.stk .cl.cc .dot{transition:transform .6s cubic-bezier(.3,.7,.2,1)}
+.stk.pick .cl.web.cc .dot{transform:scale(1.3)}
+/* Focus on the browser columns, then on ours */
+/* The track lists are written out in full so the browser can animate between them: repeat() does not interpolate.
+   The other columns fade first, then the two browser columns slide left and widen into place. */
+.stk.web{grid-template-columns:230px 0px 0px 0px 0px 520px 520px; transition:grid-template-columns 1.1s cubic-bezier(.45,0,.2,1) .35s, transform 1.1s cubic-bezier(.3,.7,.2,1)}
+.stk.web :is(.hd,.cl):not(.web){opacity:0 !important; overflow:hidden; padding:0; border-width:0; white-space:nowrap}
+.stk.web .cl.web{font-size:24px}
+.stk.web .hd.web{font-size:28px}
+.stk.ours :is(.hd,.cl).web:not(.ours){opacity:.35 !important}
+.stk.ours .cl.ours{background:#F4EEDC; border-color:#B8860B}
+.stk-says{height:200px; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:22px}
+.stk-says .sub{margin:0}
+.stk-say[data-st="6"]{margin-top:36px}
+.stk-say{display:none}
+.stk-say.on{display:block; animation:rise .6s both}
+
+/* Module dependency graph (slide 8) */
+.mg{position:relative; width:1400px}
+.mgtag{position:absolute; left:-80px; top:120px; font-size:17px; padding:8px 14px; z-index:2; transition:opacity .5s}
+.modg{width:1400px; height:560px; display:block; font-family:"Segoe UI",sans-serif}
+.modg .e{fill:none; stroke:#8f89a3; stroke-width:1.1; opacity:.35; transition:opacity .6s, stroke .6s, stroke-width .6s}
+.modg .n rect{fill:#fff; stroke-width:1.6; transition:opacity .6s}
+.modg .n text{font-size:14px; font-weight:600; text-anchor:middle; transition:opacity .6s}
+.modg .n{transition:opacity .6s}
+.mg.zoom .modg .e{opacity:.06}
+.mg.zoom .modg .e.hl{opacity:1; stroke:var(--term); stroke-width:4}
+.mg.zoom .modg .n:not(.hl){opacity:.18}
+.mg.zoom .modg .n.hl rect{stroke-width:3}
+.mg.zoom .mgtag{opacity:.2}
+.mgcards{position:absolute; left:50%; top:72%; transform:translate(-50%,-50%) scale(.96); display:flex; align-items:center; gap:26px;
+  opacity:0; pointer-events:none; transition:opacity .6s, transform .6s}
+.mg.zoom .mgcards{opacity:1; transform:translate(-50%,-50%)}
+.mgcards .code{font-size:20px; padding:14px 20px; box-shadow:0 14px 40px rgba(20,18,28,.3)}
+.mgarr{position:relative; width:120px; height:5px; background:repeating-linear-gradient(90deg,var(--gold) 0 12px,transparent 12px 22px)}
+.mgarr::before{content:""; position:absolute; left:-6px; top:-8px; border:10px solid transparent; border-right:14px solid var(--gold); border-left:0}
+.mgarr span{position:absolute; left:50%; top:-34px; transform:translateX(-50%); font-family:var(--mono); font-size:18px; color:var(--ink)}
+
+/* Three files into a browser */
+.web3{display:grid; grid-template-columns:520px 760px; gap:60px; align-items:center}
+.web3 .files{display:flex; flex-direction:column; gap:12px}
+.web3 .code{font-size:17px; padding:10px 16px}
+.web3 .flab{font-size:20px; color:var(--gray); margin:6px 0 0 4px}
+.web3 .bw{height:470px}
+/* The page inside the browser, at 85% zoom: browser defaults first, then style.css */
+#w3body{background:#fff; align-items:flex-start; justify-content:flex-start}
+#w3body .page{width:894px; height:499px; transform:scale(.85); transform-origin:0 0; flex:none;
+  padding:8px; box-sizing:border-box; background:#fff; color:#000; font-family:"Times New Roman",serif; text-align:left; transition:background .6s, color .6s}
+#w3body .page h1{font-size:32px; font-weight:700; margin:21px 0; line-height:1.15}
+#w3cv{width:640px; height:360px; border:0 solid #e8b23a; display:inline-block; vertical-align:baseline; transition:border-width .5s}
+#w3body.css .page{background:#1d1b26; color:#fff; font-family:Arial,"Segoe UI",sans-serif; text-align:center}
+#w3body.css #w3cv{border-width:6px}
+
+/* The loop */
+.loopwrap{display:grid; grid-template-columns:690px 600px; gap:60px; align-items:center}
+.loopwrap .code{font-size:19px}
+.ring{position:relative; width:600px}
+.ring .bw{height:330px}
+.ring .count{position:absolute; right:14px; top:58px; font-family:var(--mono); font-size:20px; color:#fff; background:rgba(0,0,0,.55); padding:3px 10px; border-radius:6px}
+
+/* Script tags */
+.tags{display:grid; grid-template-columns:560px 820px; gap:50px; align-items:center}
+.tagcol{height:500px; overflow:visible; position:relative; border-radius:10px; background:#1E1C27; box-shadow:0 10px 30px rgba(20,18,28,.18)}
+.tagcol .clip{position:absolute; inset:0; overflow:hidden; border-radius:10px}
+.tagcol .roll{position:absolute; left:0; right:0; top:0; padding:16px 22px; font-family:var(--mono); font-size:18px; line-height:1.55; color:#E8E4D8; white-space:pre}
+.s.on .tagcol .roll{animation:roll 26s linear infinite}
+@keyframes roll{from{transform:translateY(0)}to{transform:translateY(-50%)}}
+.tagcol .clip::after{content:""; position:absolute; inset:auto 0 0 0; height:90px; background:linear-gradient(transparent,#1E1C27)}
+.tagcount{position:absolute; left:16px; bottom:14px; z-index:2; background:var(--gold); color:#1E1C27; font-weight:800; font-size:20px; padding:4px 12px; border-radius:20px; font-family:"Segoe UI",sans-serif}
+.tags .bw{height:500px}
+.tags .bw .body img{width:100%; height:100%; object-fit:cover}
+
+
+/* Blocked */
+.blk{position:relative}
+.blk .bw{width:1180px; height:560px}
+.blk .bw .body{background:#fff; flex-direction:column; align-items:stretch; justify-content:flex-start}
+.blk .page{flex:1; display:flex; align-items:center; justify-content:center; color:#c4c4c4; font-size:22px}
+.devt{height:0; background:#fff; border-top:1px solid #ccc; transition:height .6s ease; overflow:hidden; font-family:var(--mono); font-size:17px}
+.devt.open{height:250px}
+.devt .tabs{display:flex; gap:22px; padding:6px 14px; background:#f3f3f3; border-bottom:1px solid #ddd; font-family:"Segoe UI",sans-serif; font-size:15px; color:#555}
+.devt .tabs b{color:#1a73e8; border-bottom:2px solid #1a73e8; font-weight:600}
+.err{background:#FCEBEB; color:#C5221F; border-bottom:1px solid #f4c7c7; padding:10px 14px 10px 38px; position:relative; line-height:1.45; white-space:normal}
+.err::before{content:"✕"; position:absolute; left:12px; top:9px; width:18px; height:18px; border-radius:50%; background:#C5221F; color:#fff; font-size:12px; display:grid; place-items:center; font-family:"Segoe UI",sans-serif}
+.stopsign{position:absolute; left:50%; top:46%; transform:translate(-50%,-50%); display:flex; align-items:center; gap:30px; font-family:var(--mono); font-size:22px}
+.stopsign .x{width:64px; height:64px; border-radius:50%; background:var(--bad); color:#fff; display:grid; place-items:center; font-size:40px; font-family:"Segoe UI",sans-serif; font-weight:700}
+
+/* Dev server */
+.srv{display:grid; grid-template-columns:700px 640px; gap:60px; align-items:center}
+.srv .tm{height:360px; font-size:18px}
+.srv .bw{height:420px}
+#srvbody{background:#fff}
+#srvbody.live{background:#1d1b26}
+
+/* Phaser */
+.phz{display:grid; grid-template-columns:780px 640px; gap:50px; align-items:center}
+.phz .shot{width:780px}
+.phz .code{font-size:18px}
+
+
+/* Commit chain */
+.chain{position:relative; width:1300px; height:170px}
+.push{display:flex; align-items:center; gap:28px}
+.push .pl{font-family:var(--mono); font-size:22px; color:var(--term); font-weight:700; text-align:right}
+.push img{width:820px; height:300px; object-fit:cover; object-position:0 0}
+.cm{position:absolute; display:flex; flex-direction:column; align-items:center; width:260px; text-align:center}
+.cm .dot{width:34px; height:34px; border-radius:50%; background:var(--term); border:5px solid #fff; box-shadow:0 0 0 3px var(--term)}
+.cm .msg{margin-top:12px; font-size:17px; line-height:1.3; font-family:var(--mono)}
+.cm .sha{font-family:var(--mono); font-size:16px; color:var(--gray)}
+.chain .line{position:absolute; left:130px; right:130px; top:16px; height:4px; background:var(--term)}
+
+/* Undo */
+.undo{display:grid; grid-template-columns:560px 700px; gap:60px; align-items:start}
+.fgrid{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+.fgrid .file{transition:background .4s, border-color .4s}
+.fgrid .file .d{margin-left:auto; white-space:nowrap; font-size:16px; color:var(--warn); opacity:0; transition:opacity .3s}
+.fgrid .file.ed{background:#FFF3E6; border-color:var(--warn)}
+.fgrid .file.ed .d{opacity:1}
+.fgrid .file.ok{background:#EAF6EE; border-color:var(--ok)}
+.who{display:flex; align-items:center; gap:14px; font-size:22px; margin:0 0 16px; min-height:44px}
+.av{min-width:40px; padding:0 6px; height:40px; border-radius:50%; display:grid; place-items:center; color:#fff; font-weight:700; font-size:18px; flex:none}
+.av.cl{background:#D97757} .av.me{background:var(--term)}
+.undo .tm{height:330px; font-size:18px}
+.mini{width:560px; height:200px; margin-top:20px; position:relative}
+.mini .bw{height:200px}
+.mini .broke{position:absolute; inset:46px 0 0 0; background:rgba(192,57,43,.85); color:#fff; display:flex; align-items:center; justify-content:center; font-size:26px; font-weight:700; opacity:0; transition:opacity .4s; border-radius:0 0 12px 12px}
+.mini .broke.on{opacity:1}
+
+/* Commit record */
+.rec{position:relative}
+.rec img{width:1300px}
+.ringmark{position:absolute; border:4px solid var(--gold); border-radius:10px; box-shadow:0 0 0 9999px rgba(250,250,247,.0)}
+
+/* Commit history chart */
+.chart{width:1400px; height:440px}
+.chart text{font-family:"Segoe UI",sans-serif}
+
+/* A screenshot with zooms (slides 11 and 16) */
+.ccz{width:1180px; height:648px; position:relative; overflow:hidden; border-radius:10px; box-shadow:0 14px 40px rgba(20,18,28,.22), 0 0 0 1px rgba(0,0,0,.08)}
+.ccz img{position:absolute; left:0; top:0; width:1180px; transform-origin:0 0; transition:transform 1.1s cubic-bezier(.3,.7,.2,1)}
+/* Claude Code placeholder */
+.phframe{width:1200px; height:540px; border:4px dashed #c9c7bf; border-radius:14px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; background:repeating-linear-gradient(135deg,#f6f5f0 0 22px,#efeee8 22px 44px); text-align:center}
+.phframe p{margin:0; font-size:26px; color:var(--gray); max-width:820px}
+
+/* Three starting points */
+.three{display:grid; grid-template-columns:repeat(3, 440px); gap:34px}
+.opt{border:1px solid var(--rule); border-radius:12px; background:#fff; overflow:hidden; display:flex; flex-direction:column}
+.opt .pic{height:250px; background:var(--night2); position:relative; display:flex; align-items:center; justify-content:center; overflow:hidden}
+.opt .pic img{width:100%; height:100%; object-fit:cover}
+.opt .txt{padding:18px 22px 22px}
+.opt .pic.ecsp{justify-content:center; gap:26px; padding:0 18px}
+.opt .pic.ecsp img{width:170px; height:170px; flex:none; object-fit:cover; border-radius:6px}
+.ecsp .tree{margin:0; font-family:var(--mono); font-size:14px; line-height:1.4; color:#E8E4D8}
+.ecsp .tree b{display:inline; font-size:14px; color:var(--gold); margin:0}
+.opt .txt code.repo{display:block; margin-top:12px; padding:0; border:0; background:none; border-radius:0; font-family:var(--mono); font-size:15px; line-height:1.4; color:var(--term)}
+.opt b{display:block; font-size:26px; color:var(--term); margin-bottom:8px}
+.opt span{font-size:21px; color:var(--gray); line-height:1.35}
+
+/* ECS */
+.ecs{display:grid; grid-template-columns:820px 520px; gap:50px; align-items:center}
+.etab{border-collapse:separate; border-spacing:0 12px; font-size:21px}
+.etab td{padding:0 6px}
+.etab .ename{font-weight:700; width:190px; text-align:right; padding-right:18px}
+.chip{display:inline-block; padding:7px 13px; border-radius:7px; background:var(--subtle); border:1px solid var(--rule); font-family:var(--mono); font-size:18px; margin:0 3px; transition:all .4s}
+.chip.hit{background:var(--gold-soft); border-color:#B8860B; color:#6b4e00; box-shadow:0 0 0 3px var(--gold-soft)}
+.etab tr{transition:opacity .4s}
+.etab tr.skip{opacity:.35}
+.etab .note{font-size:18px; color:var(--gray); font-style:italic; white-space:nowrap}
+.sysrow{display:flex; gap:10px; margin-top:22px; flex-wrap:wrap}
+.sys{padding:8px 14px; border-radius:20px; border:2px solid var(--term); color:var(--term); font-weight:600; font-size:19px; background:#fff; transition:all .3s}
+.sys.go{background:var(--term); color:#fff}
+
+/* Session memory */
+.mem{display:grid; grid-template-columns:430px 140px 700px; gap:0; align-items:center}
+.repo{border:2px solid var(--rule); border-radius:14px; padding:18px; background:#fff}
+.repo h4{margin:0 0 12px; font-size:19px; letter-spacing:.08em; text-transform:uppercase; color:var(--gray)}
+.repo .file{margin-bottom:10px; font-size:20px; transition:all .35s}
+.repo .file.read{border-color:var(--term); box-shadow:0 0 0 3px var(--term-soft)}
+.repo .file.wrote{border-color:var(--ok); background:#EAF6EE}
+.repo .file .cnt{margin-left:auto; font-size:16px; color:var(--gray); font-family:"Segoe UI",sans-serif}
+.pipe{height:6px; background:repeating-linear-gradient(90deg,var(--gold) 0 14px,transparent 14px 26px); opacity:.25; transition:opacity .3s}
+.pipe.on{opacity:1}
+.sess{border-radius:14px; background:var(--night2); color:#F4F1E8; padding:22px 26px; min-height:400px; transition:opacity .5s, filter .5s; position:relative}
+.sess.gone{opacity:.35; filter:grayscale(1)}
+.sess h4{margin:0 0 6px; font-size:26px} .sess .st{font-size:19px; color:#bdb6d0; margin-bottom:16px; min-height:26px}
+.ctx{display:flex; flex-wrap:wrap; gap:10px; min-height:150px; align-content:flex-start; border:2px dashed #4a4560; border-radius:10px; padding:14px}
+.ctx .empty{color:#8f89a3; font-size:20px; font-style:italic}
+.ctx .chip{background:#2f2a44; color:#E8E4D8; border-color:#4a4560}
+.sess .work{margin-top:16px; display:flex; gap:10px; flex-wrap:wrap; min-height:44px}
+.sess .work .chip{background:#3a3020; color:#F5C46B; border-color:#6b5520}
+
+/* Doc set */
+.docs{display:grid; grid-template-columns:680px 640px; gap:60px; align-items:center}
+.bars{display:flex; flex-direction:column; gap:16px}
+.brow{display:grid; grid-template-columns:170px 1fr; align-items:center; gap:16px; font-family:var(--mono); font-size:21px}
+.brow .bar{height:34px; background:var(--term); border-radius:4px; position:relative; width:0; transition:width 1.1s cubic-bezier(.2,.7,.2,1)}
+.brow .bar span{position:absolute; left:calc(100% + 10px); top:4px; font-family:"Segoe UI",sans-serif; font-size:19px; color:var(--gray); white-space:nowrap}
+.brow.priv .bar{background:#8f89a3}
+.doc{background:#fff; border:1px solid var(--rule); border-radius:10px; padding:26px 32px; box-shadow:0 10px 30px rgba(20,18,28,.1); text-align:left}
+.doc .fn{font-family:var(--mono); font-size:17px; color:var(--gray); margin-bottom:10px}
+.doc h5{margin:14px 0 8px; font-size:22px}
+.doc h5:first-of-type{font-size:27px}
+.doc .ln{height:11px; border-radius:6px; background:#e7e6e0; margin:7px 0}
+
+/* DEVPLAN stages */
+.stages{display:grid; grid-template-columns:1fr 1fr; gap:10px 40px; width:1300px}
+.stg{display:flex; align-items:center; gap:14px; font-size:21px; padding:8px 12px; border-radius:8px; background:#fff; border:1px solid var(--rule)}
+.stg .st{flex:none; width:130px; text-align:center; font-size:14px; font-weight:800; letter-spacing:.06em; padding:4px 0; border-radius:4px; color:#fff}
+.st.done{background:var(--ok)} .st.plan{background:#9a9890} .st.test{background:var(--warn)} .st.sup{background:#6b6878} .st.act{background:var(--term)}
+.stg b{font-weight:600}
+
+/* DEVLOG */
+.logs{display:grid; grid-template-columns:720px 560px; gap:60px; align-items:center}
+.loglist{font-size:19px; display:flex; flex-direction:column; gap:7px}
+.loglist div{display:grid; grid-template-columns:150px 1fr; gap:12px; padding:5px 10px; border-left:4px solid var(--term); background:#fff}
+.loglist .dt{font-family:var(--mono); color:var(--gray); font-size:17px; padding-top:2px}
+.loglist .gap{border:0; background:none; color:var(--bad); font-weight:600; padding:2px 10px; display:block}
+.entry{font-size:17px; line-height:1.45; color:#333}
+.entry h6{margin:0 0 12px; font-family:var(--mono); font-size:17px; font-weight:700; color:var(--ink)}
+.entry p{margin:0 0 9px}
+.entry b{color:var(--term)}
+.loglist div.pick{border-left-color:var(--gold); background:#F4EEDC}
+
+/* /log-session */
+.ls{display:grid; grid-template-columns:600px 680px; gap:60px; align-items:center}
+.prompt{background:#fff; border:2px solid var(--rule); border-radius:14px; padding:18px 22px; font-size:24px; font-family:var(--mono); min-height:70px}
+.ls .out{display:flex; flex-direction:column; gap:18px}
+.ls .step{display:flex; align-items:center; gap:16px; font-size:22px; opacity:.25; transition:opacity .4s}
+.ls .step.on{opacity:1}
+.ls .step .file{flex:none; width:230px}
+.ls .tick{width:34px; height:34px; border-radius:50%; background:var(--ok); color:#fff; display:grid; place-items:center; font-weight:800; flex:none; transform:scale(0); transition:transform .35s cubic-bezier(.2,.9,.3,1.4)}
+.ls .step.on .tick{transform:scale(1)}
+
+/* Demo */
+.demo{display:grid; grid-template-columns:800px 600px; gap:50px; align-items:center}
+.dshots{position:relative; width:800px; height:480px; border-radius:10px; overflow:hidden; background:#fff; box-shadow:0 14px 40px rgba(20,18,28,.22), 0 0 0 1px rgba(0,0,0,.08)}
+.dshots img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:top; opacity:0; transition:opacity .5s}
+.dshots img.on{opacity:1}
+.steps{display:flex; flex-direction:column; gap:14px}
+.stp{display:grid; grid-template-columns:44px 1fr; gap:14px; align-items:start; font-size:22px; line-height:1.3}
+.stp i{width:44px; height:44px; border-radius:50%; background:var(--term); color:#fff; display:grid; place-items:center; font-style:normal; font-weight:700}
+.stp .q{font-family:var(--mono); font-size:19px; color:var(--gray); display:block; margin-top:4px}
+
+/* What to install */
+.clipshot{width:1150px; height:690px; border-radius:10px; overflow:hidden; background:#fff; box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.clipshot img{width:100%; height:100%; object-fit:cover; object-position:top; display:block}
+.sub.q{font-family:var(--mono); font-size:22px; color:var(--term)}
+.need{display:flex; flex-direction:column; gap:14px; width:900px}
+.nd{display:grid; grid-template-columns:44px 64px 1fr; gap:18px; align-items:center; background:#fff; border:1px solid var(--rule); border-radius:12px; padding:12px 18px; font-size:24px}
+.nd b{display:block} .nd span{color:var(--gray); font-size:20px}
+.nd.opt{opacity:.7; border-style:dashed}
+.ni{width:64px; height:64px; border-radius:14px; color:#fff !important; display:grid; place-items:center; font-weight:800; font-size:20px !important; font-family:var(--mono)}
+.nt{width:44px; height:44px; border-radius:50%; border:3px solid var(--rule); color:transparent !important; display:grid; place-items:center; font-weight:800; font-size:24px !important; transition:all .35s}
+.nd.done .nt{background:var(--ok); border-color:var(--ok); color:#fff !important}
+/* Hand-off */
+.mosaic{display:grid; grid-template-columns:repeat(4, 272px); gap:12px}
+.mosaic img{width:272px; height:153px; object-fit:cover; border-radius:6px; display:block}
+.cap{font-size:19px; color:#9d97b3; margin-top:-14px}
+
+/* Chrome around the deck */
+.deck-bar{position:fixed; left:0; right:0; bottom:0; height:4px; background:#24212e; z-index:40}
+.deck-bar i{display:block; height:100%; width:0; background:var(--gold)}
+.ui{position:fixed; right:14px; bottom:12px; z-index:41; display:flex; gap:6px; align-items:center; font-size:14px; color:#aaa}
+.ui button{font:inherit; border:1px solid #3a3648; background:#1b1924; color:#ddd; border-radius:5px; padding:4px 10px; cursor:pointer}
+.ui button:hover{background:#2a2638}
+.ui .num{font-variant-numeric:tabular-nums; margin-right:6px}
+.toc{position:fixed; top:0; right:0; bottom:0; width:min(420px,92vw); background:#fff; z-index:60; overflow:auto; box-shadow:-10px 0 30px rgba(0,0,0,.3); padding:10px 0}
+.toc[hidden]{display:none}
+.toc button{display:flex; gap:10px; width:100%; text-align:left; border:0; background:none; padding:7px 16px; font:inherit; font-size:14px; cursor:pointer; color:#222}
+.toc button:hover,.toc li.here button{background:var(--term-soft)}
+.toc .n{width:2em; text-align:right; color:#888; flex:none}
+.toc ol{list-style:none; margin:0; padding:0}
+.toc li.part{margin-top:8px; padding:4px 16px; font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--term)}
+.turn{position:fixed; inset:0; z-index:80; background:rgba(13,12,18,.92); color:#eee; display:none; flex-direction:column; align-items:center; justify-content:center; gap:12px; text-align:center; padding:30px; font-size:18px}
+.turn button{font:inherit; margin-top:10px; padding:6px 16px; border-radius:6px; border:1px solid #777; background:#222; color:#eee}
+@media (orientation:portrait) and (max-width:820px){ body:not(.turned) .turn{display:flex} }
+</style>
+</head>
+<body>
+<div class="deck" id="deck">
+
+<section class="s dark" id="cover" data-part="1 · The series and its game">
+  <video src="img/pls-day-clip.mp4" autoplay muted loop playsinline></video>
+  <div class="veil"></div>
+  <div class="words">
+    <p class="course rise" style="--d:.6s">Building a web game with an AI agent</p>
+    <p class="say rise" style="--d:.9s">Tools, folder and git</p>
+  </div>
+  <div class="whichgame"><span class="wu">Wonderwood University</span></div>
+</section>
+
+<section class="s" data-fx="strip">
+  <span class="sec">1 · The series and its game</span>
+  <div class="strip">
+    <div class="ep now pop" style="--d:.0s"><div class="pic">
+      <svg width="170" height="120" viewBox="0 0 170 120"><path d="M10 22h52l12 12h86v76H10z" fill="#E8B23A"/><path d="M10 40h150v70H10z" fill="#F2C55C"/><text x="85" y="84" text-anchor="middle" font-family="Consolas,monospace" font-size="17" fill="#5a4210">my-game</text></svg>
+    </div><div class="lab">Tools, folder and git</div></div>
+    <div class="ep pop" style="--d:.15s"><div class="pic">
+      <svg width="240" height="130" viewBox="0 0 240 130" font-family="Consolas,monospace" font-size="13"><g fill="#2f2a44" stroke="#6f66a0"><rect x="8" y="10" width="100" height="30" rx="5"/><rect x="8" y="50" width="100" height="30" rx="5"/><rect x="8" y="90" width="100" height="30" rx="5"/></g><g fill="#E8E4D8"><text x="20" y="30">player</text><text x="20" y="70">npc</text><text x="20" y="110">lamp</text></g><g fill="#E8B23A"><rect x="132" y="14" width="96" height="22" rx="11"/><rect x="132" y="54" width="96" height="22" rx="11"/><rect x="132" y="94" width="96" height="22" rx="11"/></g><g fill="#3a2a00"><text x="146" y="30">Position</text><text x="146" y="70">Velocity</text><text x="152" y="110">Sprite</text></g></svg>
+    </div><div class="lab">The project skeleton</div></div>
+    <div class="ep pop" style="--d:.3s"><div class="pic">
+      <svg width="200" height="140" viewBox="0 0 200 140"><rect x="30" y="6" width="140" height="128" rx="6" fill="#fff"/><rect x="44" y="20" width="90" height="12" rx="3" fill="#4B2E83"/><rect x="44" y="42" width="112" height="7" rx="3" fill="#ddd"/><rect x="44" y="54" width="100" height="7" rx="3" fill="#ddd"/><rect x="44" y="72" width="70" height="10" rx="3" fill="#9a86c9"/><rect x="44" y="90" width="112" height="7" rx="3" fill="#ddd"/><rect x="44" y="102" width="88" height="7" rx="3" fill="#ddd"/><rect x="44" y="114" width="104" height="7" rx="3" fill="#ddd"/></svg>
+    </div><div class="lab">The design document</div></div>
+    <div class="ep pop" style="--d:.45s"><div class="pic" style="background:#3b5a2e url(img/sprites/tiles_grass_variants.png) 0 0/128px 32px; image-rendering:pixelated">
+      <div class="spr walk2" style="background-image:url(img/sprites/marriott_walk.png); background-position-y:-288px"></div>
+    </div><div class="lab">A map and walking villagers</div></div>
+    <div class="ep pop" style="--d:.6s"><div class="pic" style="background:#f4f1e8">
+      <img src="img/sprites/jordan_walk.png" class="pix" style="width:324px; margin-top:150px" alt="">
+    </div><div class="lab">Art with PixelLab</div></div>
+    <div class="ep pop" style="--d:.75s"><div class="pic" style="background:#3b5a2e url(img/sprites/tiles_grass_variants.png) 0 0/128px 32px; gap:0">
+      <div class="spr" style="width:100px;height:100px;background:url(img/sprites/jordan_walk.png) 0 0/600px 800px"></div>
+      <div class="spr" style="width:100px;height:100px;background:url(img/sprites/maria_walk.png) 0 0/600px 800px"></div>
+      <div class="spr" style="width:100px;height:100px;background:url(img/sprites/casey_walk.png) 0 0/600px 800px"></div>
+    </div><div class="lab">NPCs on schedules</div></div>
+    <div class="ep pop" style="--d:.9s"><div class="pic">
+      <svg width="260" height="130" viewBox="0 0 260 130" font-family="Consolas,monospace" font-size="17"><g fill="#9FDB8A"><text x="10" y="32">✓ clock_check.js</text><text x="10" y="66">✓ street_check.js</text><text x="10" y="100">✓ strip_check.js</text></g></svg>
+    </div><div class="lab">Checks that playtest the game</div></div>
+    <div class="ep pop" style="--d:1.05s"><div class="pic"><img src="img/pls-skills-panel.jpg" style="width:100%; height:100%; object-fit:cover" alt=""></div><div class="lab">Game systems, built live</div></div>
+  </div>
+  <p class="say rise" style="--d:1.4s">This series builds a web game with an <span class="t">AI agent</span>, mostly one feature per video.</p>
+</section>
+
+<section class="s dark" id="example">
+  <span class="sec">1 · The series and its game</span>
+  <img class="shot fade" src="img/pls-dialog.jpg" alt="Wonderwood University: a character named Jordan Burman asks the player to come and register">
+  <img class="inset rise" style="--d:1.2s" src="img/web-github-contributors.jpg" alt="GitHub contributors: algorithm0r (Chris Marriott) and claude (Claude)">
+  <p class="say rise" style="--d:.8s; font-size:44px">Our example is my game, <span class="t">Wonderwood University</span>, a professor life sim built with Claude Code.</p>
+  <p class="sub rise" style="--d:1s">You can play it at <code>algorithm0r.github.io/wonderwood-university</code>. In the demos I also start a new game from an empty folder, a magic city builder with the working title <span class="mvname">Magic Village Builder</span>.</p>
+  <div class="whichgame"><span class="wu">Wonderwood University</span></div>
+</section>
+
+<section class="s" data-fx="need">
+  <span class="sec">1 · The series and its game</span>
+  <div class="need" id="need">
+    <div class="nd"><span class="nt">✓</span><span class="ni" style="background:#F05133">git</span><div><b>git</b><span>git-scm.com, then <code>git --version</code> to check</span></div></div>
+    <div class="nd"><span class="nt">✓</span><span class="ni" style="background:#24292f">GH</span><div><b>A GitHub account</b><span>github.com, free</span></div></div>
+    <div class="nd"><span class="nt">✓</span><span class="ni" style="background:#D97757">AI</span><div><b>Claude Code, in the Claude desktop app</b><span>needs a paid Claude plan</span></div></div>
+    <div class="nd"><span class="nt">✓</span><span class="ni" style="background:#3A7BD5">www</span><div><b>A browser</b><span>Chrome, Edge or Firefox</span></div></div>
+    <div class="nd opt"><span class="nt">✓</span><span class="ni" style="background:#3776AB">py</span><div><b>Python, optional</b><span>the demo's local server runs on it</span></div></div>
+  </div>
+  <p class="say rise" style="--d:.9s">To follow along you need <span class="t">git, a GitHub account, Claude Code and a browser</span>.</p>
+</section>
+
+<section data-part="2 · A game Claude Code can run and see" class="s" data-fx="stacks">
+  <span class="sec">2 · A game Claude Code can run and see</span>
+  <div class="stk" id="stk">
+    <div class="rl corner">Engine</div>
+    <div class="hd" style="--c:#222222; --i:0">Unity</div>
+    <div class="hd" style="--c:#478CBF; --i:1">Godot</div>
+    <div class="hd" style="--c:#0E1128; --i:2">Unreal</div>
+    <div class="hd" style="--c:#5A8F29; --i:3">Pygame</div>
+    <div class="hd web" style="--c:#8B3FBF; --i:4">Phaser</div>
+    <div class="hd web ours" style="--c:#B8860B; --i:5">vanilla JS</div>
+    <div class="rl">Language</div>
+    <div class="cl" style="--i:0"><span>C#</span></div>
+    <div class="cl" style="--i:1"><span>GDScript or C#</span></div>
+    <div class="cl" style="--i:2"><span>C++ and Blueprints</span></div>
+    <div class="cl" style="--i:3"><span>Python</span></div>
+    <div class="cl web" style="--i:4"><span>JavaScript</span></div>
+    <div class="cl web ours" style="--i:5"><span>JavaScript</span></div>
+    <div class="rl" data-b="1">Editor</div>
+    <div class="cl" data-b="1" style="--i:0"><span>Unity Editor</span></div>
+    <div class="cl" data-b="1" style="--i:1"><span>Godot editor</span></div>
+    <div class="cl" data-b="1" style="--i:2"><span>Unreal Editor</span></div>
+    <div class="cl" data-b="1" style="--i:3"><span>any code editor</span></div>
+    <div class="cl web" data-b="1" style="--i:4"><span>any code editor</span></div>
+    <div class="cl web ours" data-b="1" style="--i:5"><span>any code editor</span></div>
+    <div class="rl" data-b="2">Levels saved as</div>
+    <div class="cl" data-b="2" style="--i:0"><span>YAML text</span></div>
+    <div class="cl" data-b="2" style="--i:1"><span>text (<code>.tscn</code>)</span></div>
+    <div class="cl" data-b="2" style="--i:2"><span>binary (<code>.umap</code>)</span></div>
+    <div class="cl" data-b="2" style="--i:3"><span>code</span></div>
+    <div class="cl web" data-b="2" style="--i:4"><span>code or JSON</span></div>
+    <div class="cl web ours" data-b="2" style="--i:5"><span>code or JSON</span></div>
+    <div class="rl" data-b="3">Run it with</div>
+    <div class="cl" data-b="3" style="--i:0"><span>Play in the editor</span></div>
+    <div class="cl" data-b="3" style="--i:1"><span>Play, or <code>godot</code></span></div>
+    <div class="cl" data-b="3" style="--i:2"><span>Play in the editor</span></div>
+    <div class="cl" data-b="3" style="--i:3"><span><code>python main.py</code></span></div>
+    <div class="cl web" data-b="3" style="--i:4"><span>a local server</span></div>
+    <div class="cl web ours" data-b="3" style="--i:5"><span>open <code>index.html</code></span></div>
+    <div class="rl" data-b="4">Reaches players on</div>
+    <div class="cl" data-b="4" style="--i:0"><span>desktop, phone, console, web</span></div>
+    <div class="cl" data-b="4" style="--i:1"><span>desktop, phone, web</span></div>
+    <div class="cl" data-b="4" style="--i:2"><span>desktop, phone, console</span></div>
+    <div class="cl" data-b="4" style="--i:3"><span>desktop (web through pygbag)</span></div>
+    <div class="cl web" data-b="4" style="--i:4"><span>a browser</span></div>
+    <div class="cl web ours" data-b="4" style="--i:5"><span>a browser</span></div>
+    <div class="rl cc" data-b="5">Claude Code reads the files · runs the game · sees the screen</div>
+    <div class="cl cc" data-b="5" style="--i:0"><span><i class="dot h"></i><i class="dot h"></i><i class="dot h"></i></span></div>
+    <div class="cl cc" data-b="5" style="--i:1"><span><i class="dot f"></i><i class="dot f"></i><i class="dot h"></i></span></div>
+    <div class="cl cc" data-b="5" style="--i:2"><span><i class="dot h"></i><i class="dot h"></i><i class="dot h"></i></span></div>
+    <div class="cl cc" data-b="5" style="--i:3"><span><i class="dot f"></i><i class="dot f"></i><i class="dot h"></i></span></div>
+    <div class="cl web cc" data-b="5" style="--i:4"><span><i class="dot f"></i><i class="dot f"></i><i class="dot f"></i></span></div>
+    <div class="cl web ours cc" data-b="5" style="--i:5"><span><i class="dot f"></i><i class="dot f"></i><i class="dot f"></i></span></div>
+  </div>
+  <i data-b="6" hidden></i><i data-b="7" hidden></i><i data-b="8" hidden></i>
+  <div class="stk-says">
+    <p class="say stk-say" data-st="0">Every game stack fills the <span class="t">same roles</span>, each with its own pieces.</p>
+    <p class="say stk-say" data-st="5">Claude Code works in <span class="t">every one</span> of these, though some need an editor plugin for it to run and see the game.</p>
+    <p class="sub stk-say" data-st="5"><i class="dot f"></i> yes &nbsp;&nbsp; <i class="dot h"></i> through an editor plugin or extra steps</p>
+    <p class="say stk-say" data-st="6">Only the two <span class="t">browser stacks</span> let Claude Code read, run and see the game without a plugin.</p>
+    <p class="say stk-say" data-st="7">This series uses <span class="t">JavaScript in a browser</span>, with our own engine, <code>gameengine.js</code>.</p>
+  </div>
+</section>
+
+<section class="s" data-fx="web3">
+  <span class="sec">2 · A game Claude Code can run and see</span>
+  <div class="web3">
+    <div class="files">
+      <div>
+        <div class="code"><span class="fn-name">index.html</span><span class="tag">&lt;h1&gt;</span>My Game<span class="tag">&lt;/h1&gt;</span>
+<span class="tag">&lt;canvas</span> <span class="at">id</span>=<span class="str">"game"</span> <span class="at">width</span>=<span class="str">"640"</span> <span class="at">height</span>=<span class="str">"360"</span><span class="tag">&gt;</span>
+<span class="tag">&lt;/canvas&gt;</span>
+<span class="tag">&lt;link</span> <span class="at">rel</span>=<span class="str">"stylesheet"</span> <span class="at">href</span>=<span class="str">"style.css"</span><span class="tag">&gt;</span>
+<span class="tag">&lt;script</span> <span class="at">src</span>=<span class="str">"game.js"</span><span class="tag">&gt;&lt;/script&gt;</span></div>
+        <div class="flab">HTML lists what is on the page: a heading and a canvas.</div>
+      </div>
+      <div data-b="1">
+        <div class="code"><span class="fn-name">style.css</span><span class="k">body</span>   { background: <span class="n">#1d1b26</span>; color: <span class="n">white</span>;
+         font-family: <span class="n">sans-serif</span>;
+         text-align: <span class="n">center</span>; }
+<span class="k">canvas</span> { border: <span class="n">6px</span> solid <span class="n">#e8b23a</span>; }</div>
+        <div class="flab">CSS sets how the page looks.</div>
+      </div>
+      <div data-b="2">
+        <div class="code"><span class="fn-name">game.js</span><span class="k">function</span> <span class="n">frame</span>() {
+  update();      <span class="c">// move things</span>
+  draw();        <span class="c">// paint the canvas</span>
+  requestAnimationFrame(frame);
+}
+frame();</div>
+        <div class="flab">JavaScript runs the game.</div>
+      </div>
+    </div>
+    <div class="bw"><div class="bar"><div class="dots"><i></i><i></i><i></i></div><div class="addr">my-game/index.html</div></div>
+      <div class="body" id="w3body"><div class="page"><h1>My Game</h1><canvas id="w3cv" class="px" width="640" height="360"></canvas></div></div></div>
+  </div>
+  <p class="say rise" style="--d:.9s">A web game is <span class="t">HTML, CSS and JavaScript</span> that a browser runs.</p>
+</section>
+
+<section data-part="3 · An engine, a folder and Claude Code" class="s">
+  <span class="sec">3 · An engine, a folder and Claude Code</span>
+  <div class="three">
+    <div class="opt pop" style="--d:0s"><div class="pic ecsp"><img src="img/ecs-starter-run.png" alt="The starter's square on its canvas"><pre class="tree"><b>components/</b>
+  position.js
+  velocity.js
+  playercontrolled.js
+  box.js
+<b>systems/</b>
+  playerinput.js
+  movement.js
+  render.js
+<b>entities/</b>
+  player.js</pre></div>
+      <div class="txt"><b>The ECS engine</b><span>An ECS (entity, component, system) engine in plain JavaScript, with one square to grow your game from.</span><code class="repo">github.com/algorithm0r/<br>Entity-Component-System-Game-Engine</code></div></div>
+    <div class="opt pop" style="--d:.15s"><div class="pic"><img src="img/yt-how-to-make-a-web-game.jpg" alt="A frame from the How To Make A Web Game series"></div>
+      <div class="txt"><b>The OO engine</b><span>The same engine, OO (object-oriented). My 47-video series <i>How To Make A Web Game</i> builds one from a blank folder.</span><code class="repo">github.com/algorithm0r/<br>Object-Oriented-Game-Engine</code></div></div>
+    <div class="opt pop" style="--d:.3s"><div class="pic"><img src="img/web-phaser-examples.jpg" alt="" style="object-position:20% 60%"></div>
+      <div class="txt"><b>Phaser</b><span>A full OO framework, with 2,061 examples to copy from.</span></div></div>
+  </div>
+  <p class="say rise" style="--d:.9s">Your first build starts from <span class="t">one of three places</span>.</p>
+</section>
+
+<section class="s" data-fx="zoom">
+  <span class="sec">3 · An engine, a folder and Claude Code</span>
+  <div class="ccz fade" style="height:664px" data-nat="2380" data-zoom="[[0,0,2380],[0,80,1100],[590,633,1100]]"><img src="img/explorer-pls.png" alt="File Explorer in Details view on the Professor Life Sim folder: 14 folders and 19 files, among them index.html, main.js, the design documents and the .git folder"></div>
+  <i data-b="1" hidden></i><i data-b="2" hidden></i>
+  <p class="say rise" style="--d:.9s">Your game is a <span class="t">folder on your disk</span>, and git, Claude Code and your browser all work in that folder.</p>
+  <div class="whichgame"><span class="wu">Wonderwood University <small>working title: Professor Life Sim</small></span></div>
+</section>
+
+<section class="s" data-fx="zoom">
+  <span class="sec">3 · An engine, a folder and Claude Code</span>
+  <div class="ccz fade" data-nat="3862" data-zoom="[[0,0,3862],[0,150,1700],[620,515,1300],[2075,85,1000]]"><img src="img/claude-code-desktop.png" alt="The Claude Code desktop app: the sidebar of sessions, a chat in the Professor Life Sim folder, and a project-stages panel"></div>
+  <i data-b="1" hidden></i><i data-b="2" hidden></i><i data-b="3" hidden></i>
+  <p class="say rise" style="--d:.9s">We work in <span class="t">Claude Code</span>, the desktop app, with the game's folder open as the project.</p>
+  <p class="sub rise" style="--d:1.1s">Some people run Claude Code inside VS Code. That works too, but this series uses the desktop app.</p>
+  <div class="whichgame"><span class="wu">Wonderwood University <small>working title: Professor Life Sim</small></span></div>
+</section>
+
+<section class="s" data-clip="0:00-2:37">
+  <span class="sec">3 · An engine, a folder and Claude Code</span>
+  <div class="clipshot fade"><img src="img/demo-1.jpg" alt="Claude reports the engine cloned into the Magic Village Builder folder"></div>
+  <p class="say rise" style="--d:.9s">In the demo, I make an empty folder, Magic Village Builder, open it in Claude Code and ask Claude to <span class="t">clone the ECS engine</span>.</p>
+  <p class="sub rise q" style="--d:1.1s">"can you please clone this repo in my directory?"</p>
+  <div class="whichgame"><span class="mv">Magic Village Builder</span></div>
+</section>
+
+<section data-part="4 · Run the game" class="s">
+  <span class="sec">4 · Run the game</span>
+  <div class="tags">
+    <div class="tagcol"><span class="tagcount">56 script tags</span><div class="clip"><div class="roll" id="roll"></div></div></div>
+    <div class="bw"><div class="bar"><div class="dots"><i></i><i></i><i></i></div><div class="addr"><b>file:///</b>C:/Users/you/Documents/my-game/index.html</div></div>
+      <div class="body"><img src="img/pls-walk.jpg" alt="Wonderwood University running"></div></div>
+  </div>
+  <p class="say rise" style="--d:.9s">To run the game, give each JavaScript file a <span class="t">script tag</span> in <code>index.html</code>, then open <code>index.html</code> from the folder.</p>
+  <p class="sub rise" style="--d:1.1s">Your own browser opens it from the folder without a server. In the Magic Village Builder demo, Claude Code's browser could not, so Claude started a local server, a small program that hands the files to the browser.</p>
+  <div class="whichgame"><span class="wu">Wonderwood University</span></div>
+</section>
+
+<section class="s" data-clip="2:37-4:40">
+  <span class="sec">4 · Run the game</span>
+  <div class="clipshot fade"><img src="img/demo-2.jpg" alt="The blue square running in Claude Code's own browser"></div>
+  <p class="say rise" style="--d:.9s">In the demo, I open the game with a double-click, then Claude runs it from a local server in <span class="t">Claude Code's browser</span> and in mine.</p>
+  <p class="sub rise q" style="--d:1.1s">"please pop the live version of the site"</p>
+  <div class="whichgame"><span class="mv">Magic Village Builder</span></div>
+</section>
+
+<section data-part="5 · Commits, and undoing a change" class="s" data-fx="chain">
+  <span class="sec">5 · Commits, and undoing a change</span>
+  <div class="chain" id="chain">
+    <div class="line"></div>
+    <div class="cm" style="left:0"><div class="dot"></div><div class="msg">feat: PixelLab walk demo — 8-direction characters on autotiled terrain</div><div class="sha">9b45a71 · Oct 27</div></div>
+    <div class="cm" style="left:347px"><div class="dot"></div><div class="msg">feat: brick-and-fir building interior and Jordan Burman</div><div class="sha">339a26f · Oct 28</div></div>
+    <div class="cm" style="left:694px"><div class="dot"></div><div class="msg">feat: whole cast turning in place, a street scene of tiles and props, the Customs House</div><div class="sha">0034192 · Oct 29</div></div>
+    <div class="cm" style="left:1040px"><div class="dot"></div><div class="msg">Release v0.8.0</div><div class="sha">1780e2d · Nov 16</div></div>
+  </div>
+  <div class="push rise" style="--d:.5s"><span class="pl">git push<br>→</span><img class="shot" src="img/web-github-wonderwood.jpg" alt="The wonderwood-university repository on GitHub"></div>
+  <p class="say rise" style="--d:.9s"><span class="t">Git</span> saves versions of your folder, and <span class="t">GitHub</span> keeps a copy online.</p>
+  <p class="sub rise" style="--d:1.1s">Each saved version is a commit, a snapshot of every file with a message about what changed, so the history shows what changed and when. <code>git push</code> copies the commits to GitHub. These four are from Wonderwood University's public repo.</p>
+  <div class="whichgame"><span class="wu">Wonderwood University</span></div>
+</section>
+
+<section class="s" data-clip="4:40-6:24">
+  <span class="sec">5 · Commits, and undoing a change</span>
+  <div class="clipshot fade"><img src="img/demo-3.jpg" alt="Claude's to-do list for moving the files up and making the first commit"></div>
+  <p class="say rise" style="--d:.9s">In the demo, Claude moves the cloned files up into the main folder, starts a new git repo and makes <span class="t">the first commit</span>.</p>
+  <p class="sub rise q" style="--d:1.1s">"… use the name Magic Village Builder and make our first commit."</p>
+  <div class="whichgame"><span class="mv">Magic Village Builder</span></div>
+</section>
+
+<section class="s" data-fx="undo">
+  <span class="sec">5 · Commits, and undoing a change</span>
+  <div class="undo">
+    <div>
+      <div class="who" id="undowho"><span class="av me">you</span>Last commit: the game works</div>
+      <div class="fgrid" id="fgrid">
+        <div class="file f-html" data-f="index.html"><i>HTML</i>index.html<span class="d"></span></div>
+        <div class="file f-js" data-f="main.js"><i>JS</i>main.js<span class="d"></span></div>
+        <div class="file f-js" data-f="player.js"><i>JS</i>player.js<span class="d"></span></div>
+        <div class="file f-js" data-f="map.js"><i>JS</i>map.js<span class="d"></span></div>
+        <div class="file f-js" data-f="camera.js"><i>JS</i>camera.js<span class="d"></span></div>
+        <div class="file f-css" data-f="style.css"><i>CSS</i>style.css<span class="d"></span></div>
+      </div>
+      <div class="mini"><div class="bw"><div class="bar"><div class="dots"><i></i><i></i><i></i></div><div class="addr">localhost:8000</div></div>
+        <div class="body"><canvas id="undocv" class="px" width="560" height="154"></canvas></div></div>
+        <div class="broke" id="broke">The game no longer loads</div></div>
+    </div>
+    <div class="tm" id="undotm"></div>
+  </div>
+  <p class="say rise" style="--d:.9s">If the agent breaks something, <span class="t">git</span> puts the files back as they were at the last commit.</p>
+  <p class="sub rise" style="--d:1.1s">This is <code>git restore</code>, for changes you have not committed. If you already committed the change, <code>git revert</code> undoes it with a new commit.</p>
+</section>
+
+<section class="s" data-fx="hist">
+  <span class="sec">5 · Commits, and undoing a change</span>
+  <svg class="chart" id="hist" viewBox="0 0 1400 440"></svg>
+  <p class="say rise" style="--d:.9s">Two weeks of my spring work sat <span class="t">uncommitted</span> until late October.</p>
+  <p class="sub rise" style="--d:1.1s">Commits per day on Wonderwood University, 524 by December 10. For six months one bad edit or one dead disk could have lost that work.</p>
+  <div class="whichgame"><span class="wu">Wonderwood University</span></div>
+</section>
+
+<section class="s" data-clip="6:24-8:22">
+  <span class="sec">5 · Commits, and undoing a change</span>
+  <div class="clipshot fade"><img src="img/demo-5.jpg" alt="After git revert the square is blue again, with three commits in the history"></div>
+  <p class="say rise" style="--d:.9s">In the demo, Claude turns the square red and commits it, then <code>git revert</code> <span class="t">undoes that commit</span>.</p>
+  <p class="sub rise q" style="--d:1.1s">"can you please turn the square red" · "can we revert to the last commit."</p>
+  <div class="whichgame"><span class="mv">Magic Village Builder</span></div>
+</section>
+
+<section data-part="6 · The files the agent reads" class="s" data-fx="mem">
+  <span class="sec">6 · The files the agent reads</span>
+  <div class="mem">
+    <div class="repo" id="memrepo"><h4>The repo</h4>
+      <div class="file f-md" data-d="CLAUDE.md"><i>MD</i>CLAUDE.md</div>
+      <div class="file f-md" data-d="GDD.md"><i>MD</i>GDD.md</div>
+      <div class="file f-md" data-d="DEVPLAN.md"><i>MD</i>DEVPLAN.md<span class="cnt" id="memplan"></span></div>
+      <div class="file f-md" data-d="DEVLOG.md"><i>MD</i>DEVLOG.md<span class="cnt" id="memlog"></span></div>
+      <div class="file f-js" data-d="code"><i>JS</i>the game's code</div>
+    </div>
+    <div class="pipe" id="mempipe"></div>
+    <div class="sess" id="memsess"><h4 id="memtitle">Session 1</h4><div class="st" id="memst"></div>
+      <div class="ctx" id="memctx"></div>
+      <div class="work" id="memwork"></div></div>
+  </div>
+  <p class="say rise" style="--d:.9s">The agent starts each session with <span class="t">no memory</span> of earlier sessions, so the files in the repo tell them what has been done.</p>
+  <p class="sub rise" style="--d:1.1s">The next three videos write these files: first <code>CLAUDE.md</code>, <code>DEVPLAN.md</code> and <code>DEVLOG.md</code>, then the game design document (<code>GDD.md</code>), then a log entry after each session.</p>
+</section>
+
+<section data-part="7 · Push to GitHub" class="s">
+  <span class="sec">7 · Push to GitHub</span>
+  <div class="gh">
+    <div class="l">
+      <div class="bw rise" style="--d:.2s"><div class="bar">github.com/new</div><div class="fm">
+        <div>Repository name<span class="v">my-game</span></div>
+        <div>Add README<span class="v off">Off</span></div>
+        <span class="go">Create repository</span></div></div>
+      <div class="ask rise" style="--d:.7s"><small>To Claude Code, in your game's folder</small>please push this project to my new GitHub repo, https://github.com/your-username/my-game</div>
+    </div>
+    <div class="ar rise" style="--d:1.2s">→</div>
+    <div class="bw rp rise" style="--d:1.4s"><div class="bar">github.com/your-username/my-game</div>
+        <div class="hd">your-username / my-game</div>
+        <div class="rw">.claude/<span>first commit</span></div>
+        <div class="rw">components/<span>first commit</span></div>
+        <div class="rw">entities/<span>first commit</span></div>
+        <div class="rw">systems/<span>first commit</span></div>
+        <div class="rw">index.html<span>first commit</span></div>
+        <div class="rw">main.js<span>first commit</span></div>
+        <div class="rw">README.md<span>first commit</span></div></div>
+  </div>
+  <p class="say rise" style="--d:1.8s">Make an <span class="t">empty repo</span> on GitHub, and ask Claude to <span class="t">push your project</span> to it.</p>
+  <p class="sub rise" style="--d:2s">GitHub may ask you to sign in the first time. After the push, reload the repo's page and look for your files.</p>
+</section>
+
+<section data-part="8 · Clone, commit, undo and push" class="s dark">
+  <span class="sec">8 · Clone, commit, undo and push</span>
+  <div class="mosaic">
+    <img class="pop" style="--d:0.00s" src="img/games/2026-dimension-shift.jpg" alt="Dimension Shift (2026)">
+    <img class="pop" style="--d:0.06s" src="img/games/2025-cursed-revolver.jpg" alt="Cursed Revolver (2025)">
+    <img class="pop" style="--d:0.12s" src="img/games/2025-grandmas-vs-unhappiness.jpg" alt="Grandmas vs Unhappiness (2025)">
+    <img class="pop" style="--d:0.18s" src="img/games/2024-delve.jpg" alt="Delve: The Legendary Amazifacts (2024)">
+    <img class="pop" style="--d:0.24s" src="img/games/2024-dissonant-world.jpg" alt="Dissonant World (2024)">
+    <img class="pop" style="--d:0.30s" src="img/games/2023-xelda.jpg" alt="Xelda: A Tale of Evil Bunnies (2023)">
+    <img class="pop" style="--d:0.36s" src="img/games/2023-pangolin-knight.jpg" alt="Pangolin Knight (2023)">
+    <img class="pop" style="--d:0.42s" src="img/games/2023-spacecraft.jpg" alt="SpaceCraft (2023)">
+    <img class="pop" style="--d:0.48s" src="img/games/2023-fluid.jpg" alt="Fluid (2023)">
+    <img class="pop" style="--d:0.54s" src="img/games/2022-shepherd.jpg" alt="Shepherd (2022)">
+    <img class="pop" style="--d:0.60s" src="img/games/2021-bullet-hell.jpg" alt="Galaga-like Bullet Hell (2021)">
+    <img class="pop" style="--d:0.66s" src="img/games/2021-fusillade.jpg" alt="Fusillade (2021)">
+  </div>
+  <p class="cap fade" style="--d:.8s">Web games by my students, 2021 to 2026</p>
+  <p class="say rise" style="--d:1.1s">Before the next video, clone an engine, make <span class="t">your first commit</span>, undo one change and <span class="t">push to GitHub</span>.</p>
+  <p class="sub rise" style="--d:1.3s">Next video: the project skeleton.</p>
+</section>
+
+</div>
+
+<div class="deck-bar"><i id="barfill"></i></div>
+<div class="ui"><span class="num" id="num"></span><button id="btoc" title="All slides (T)">☰</button><button id="bprev" title="Back">‹</button><button id="bnext" title="Next">›</button></div>
+<nav class="toc" id="toc" hidden><ol id="toclist"></ol></nav>
+<div class="turn"><b>Turn your phone sideways.</b>The slides are 16:9 and need the width.<button id="turnok">Show them anyway</button></div>
+
+<script>
+(function(){
+const deck = document.getElementById('deck');
+const slides = [...deck.querySelectorAll('.s')];
+let at = 0, build = 0, cur = null;
+
+/* Scale the 1600 x 900 stage to the window. */
+function fit(){
+  const k = Math.min(innerWidth / 1600, innerHeight / 900);
+  deck.style.transform = 'scale(' + k + ') translate(-50%,-50%)';
+  deck.style.transformOrigin = '0 0';
+}
+addEventListener('resize', fit); fit();
+
+/* ---------- Shared art ---------- */
+const IMG = {};
+function img(src){ if (!IMG[src]) { const i = new Image(); i.src = src; IMG[src] = i; } return IMG[src]; }
+const SHEET = img('img/sprites/marriott_walk.png'), GRASS = img('img/sprites/tiles_grass_variants.png');
+const dirIndex8 = (dx, dy) => (Math.round(Math.atan2(dx, dy) / (Math.PI / 4)) + 8) % 8; /* the game's own rule: row 0 faces down */
+
+/* A character walking on grass, drawn by a game loop. opts: scale, path (points), keys, onFrame. */
+function Walker(cv, o){
+  o = o || {};
+  const ctx = cv.getContext('2d'), W = cv.width, H = cv.height, S = o.scale || 2, T = 32 * S, F = 72 * S;
+  const path = o.path || [[W*.25,H*.6],[W*.75,H*.6],[W*.75,H*.85],[W*.25,H*.85]];
+  let x = path[0][0], y = path[0][1], wp = 1, row = 2, fr = 0, ft = 0, raf = 0, last = 0, n = 0, keys = new Set(), handT = 0;
+  const speed = o.speed || 110;
+  function grass(){
+    for (let gy = 0; gy < H; gy += T) for (let gx = 0; gx < W; gx += T) {
+      const v = ((gx * 7 + gy * 13) / T) % 4 | 0;
+      ctx.drawImage(GRASS, v * 32, 0, 32, 32, gx, gy, T, T);
+    }
+  }
+  function step(t){
+    const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; n++;
+    let dx = 0, dy = 0;
+    if (keys.size) {
+      if (keys.has('ArrowLeft') || keys.has('a')) dx -= 1;
+      if (keys.has('ArrowRight') || keys.has('d')) dx += 1;
+      if (keys.has('ArrowUp') || keys.has('w')) dy -= 1;
+      if (keys.has('ArrowDown') || keys.has('s')) dy += 1;
+      handT = t;
+    } else if (!o.keys || t - handT > 4000) {
+      const [tx, ty] = path[wp]; const ex = tx - x, ey = ty - y, d = Math.hypot(ex, ey);
+      if (d < 4) wp = (wp + 1) % path.length; else { dx = ex / d; dy = ey / d; }
+    }
+    const m = Math.hypot(dx, dy);
+    if (m) { x += dx / m * speed * dt; y += dy / m * speed * dt; row = dirIndex8(dx, dy); ft += dt; if (ft > .1) { ft = 0; fr = (fr + 1) % 6; } } else fr = 0;
+    x = Math.max(F * .3, Math.min(W - F * .3, x)); y = Math.max(F * .6, Math.min(H - 4, y));
+    ctx.imageSmoothingEnabled = false;
+    if (GRASS.complete) grass(); else { ctx.fillStyle = '#3b5a2e'; ctx.fillRect(0, 0, W, H); }
+    if (SHEET.complete) ctx.drawImage(SHEET, fr * 72, row * 72, 72, 72, x - F / 2, y - F + 6 * S, F, F);
+    if (o.onFrame) o.onFrame(n);
+    raf = requestAnimationFrame(step);
+  }
+  const kd = e => { if (!o.keys) return; const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','a','d','w','s'].includes(k)) { keys.add(k); e.preventDefault(); e.stopPropagation(); }
+    if (e.key === 'Escape') cv.blur(); };
+  const ku = e => { const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; keys.delete(k); };
+  if (o.keys) { cv.addEventListener('keydown', kd); cv.addEventListener('keyup', ku); cv.addEventListener('blur', () => keys.clear()); }
+  return { start(){ cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(step); }, stop(){ cancelAnimationFrame(raf); } };
+}
+
+/* Timers that a slide can cancel all at once. */
+function Clock(){ const ids = []; return { at(ms, f){ ids.push(setTimeout(f, ms)); }, clear(){ ids.forEach(clearTimeout); ids.length = 0; } }; }
+function typeInto(el, text, clock, t0, cps){
+  for (let i = 1; i <= text.length; i++) clock.at(t0 + i * (1000 / (cps || 22)), () => { el.textContent = text.slice(0, i); });
+  return t0 + text.length * (1000 / (cps || 22));
+}
+
+/* ---------- Per-slide effects ---------- */
+const FX = {
+  stacks(s){
+    const g = s.querySelector('#stk'), says = [...s.querySelectorAll('.stk-say')];
+    return { build(n){
+      g.classList.toggle('pick', n === 6); g.classList.toggle('web', n >= 7); g.classList.toggle('ours', n >= 8);
+      const st = n >= 7 ? 7 : n >= 6 ? 6 : n >= 5 ? 5 : 0;
+      says.forEach(p => p.classList.toggle('on', +p.dataset.st === st));
+    } };
+  },
+  web3(s){
+    const cv = s.querySelector('#w3cv'), body = s.querySelector('#w3body'), wk = Walker(cv, { scale: 2 });
+    let on = false;
+    return { build(n){
+      body.classList.toggle('css', n >= 1);
+      if (n >= 2 && !on) { on = true; wk.start(); }
+      if (n < 2) { on = false; wk.stop(); const c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height); }
+    }, stop(){ wk.stop(); } };
+  },
+  chain(s){ return {}; },
+  undo(s){
+    const c = Clock(), tm = s.querySelector('#undotm'), who = s.querySelector('#undowho'), broke = s.querySelector('#broke');
+    const files = [...s.querySelectorAll('#fgrid .file')], cv = s.querySelector('#undocv');
+    const wk = Walker(cv, { scale: 1.6, path: [[60,140],[500,140]] });
+    wk.start();
+    const edits = { 'main.js':'+42 −9', 'player.js':'+18 −30', 'camera.js':'+61 −4' };
+    function run(){
+      c.clear(); broke.classList.remove('on'); files.forEach(f => { f.classList.remove('ed','ok'); f.querySelector('.d').textContent = ''; });
+      who.innerHTML = '<span class="av me">you</span>Last commit: the game works';
+      tm.innerHTML = '<span class="dim">$</span> <span class="caret"></span>';
+      c.at(1800, () => { who.innerHTML = '<span class="av cl">AI</span>Claude edits three files'; });
+      let k = 0;
+      for (const f of files) if (edits[f.dataset.f]) { const ff = f; c.at(2400 + 500 * k++, () => { ff.classList.add('ed'); ff.querySelector('.d').textContent = edits[ff.dataset.f]; }); }
+      c.at(4200, () => broke.classList.add('on'));
+      /* Type a command after the prompt, then print its output and a fresh prompt. */
+      const say = (ms, cmd, outHtml) => {
+        c.at(ms, () => { const car = tm.querySelector('.caret'); if (car) car.remove(); tm.insertAdjacentHTML('beforeend', '<span class="ucmd"></span><span class="caret"></span>'); });
+        let tEnd = ms;
+        for (let i = 1; i <= cmd.length; i++) { const j = i; tEnd = ms + 60 * i; c.at(tEnd, () => { const e = tm.querySelectorAll('.ucmd'); e[e.length - 1].textContent = cmd.slice(0, j); }); }
+        c.at(tEnd + 350, () => { const car = tm.querySelector('.caret'); if (car) car.remove(); tm.insertAdjacentHTML('beforeend', '\n' + outHtml + '\n<span class="dim">$</span> <span class="caret"></span>'); });
+        return tEnd + 350;
+      };
+      let e1 = say(5200, 'git diff --stat', ' camera.js | 65 <span class="ok">++++++</span><span style="color:#f08a7a">-</span>\n main.js   | 51 <span class="ok">+++++</span><span style="color:#f08a7a">-</span>\n player.js | 48 <span class="ok">++</span><span style="color:#f08a7a">---</span>\n 3 files changed, 121 insertions(+), 43 deletions(-)');
+      let e2 = say(e1 + 1800, 'git restore .', '<span class="dim">(the three files are back as they were at the last commit)</span>');
+      c.at(e2 + 200, () => { files.forEach(f => { if (f.classList.contains('ed')) { f.classList.remove('ed'); f.classList.add('ok'); f.querySelector('.d').textContent = ''; } }); broke.classList.remove('on'); who.innerHTML = '<span class="av me">you</span>Back to the last commit'; });
+      c.at(e2 + 6000, run);
+    }
+    run(); return { stop(){ c.clear(); wk.stop(); } };
+  },
+  hist(s){
+    const svg = s.querySelector('#hist');
+    const data = [["2026-04-15",8],["2026-04-16",1],["2026-10-19",1],["2026-10-27",3],["2026-10-28",12],["2026-10-29",55],["2026-10-30",46],["2026-11-13",82],["2026-11-14",77],["2026-11-15",57],["2026-11-16",22],["2026-11-17",1],["2026-12-01",11],["2026-12-02",19],["2026-12-03",5],["2026-12-06",1],["2026-12-08",32],["2026-12-09",82],["2026-12-10",9]];
+    const d0 = Date.UTC(2026, 3, 1), d1 = Date.UTC(2026, 11, 12), L = 70, R = 1380, B = 370, Tp = 40;
+    const X = d => L + (Date.parse(d + 'T00:00:00Z') - d0) / (d1 - d0) * (R - L), Y = v => B - v / 90 * (B - Tp);
+    let h = '';
+    // dormant band
+    const gx0 = X('2026-04-17'), gx1 = X('2026-10-19');
+    h += `<rect x="${gx0}" y="${Tp}" width="${gx1 - gx0}" height="${B - Tp}" fill="rgba(120,118,110,.10)"/>`;
+    h += `<text x="${(gx0 + gx1) / 2}" y="${Y(24)}" text-anchor="middle" font-size="30" font-weight="700" fill="#6f6e68">project dormant</text>`;
+    // months
+    const months = ['Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    months.forEach((m, i) => { const x = L + (Date.UTC(2026, 3 + i, 1) - d0) / (d1 - d0) * (R - L);
+      h += `<line x1="${x}" y1="${B}" x2="${x}" y2="${B + 8}" stroke="#999"/><text x="${x + 6}" y="${B + 32}" font-size="20" fill="#5f5f5c">${m}</text>`; });
+    h += `<line x1="${L}" y1="${B}" x2="${R}" y2="${B}" stroke="#999"/>`;
+    [0, 40, 80].forEach(v => { h += `<text x="${L - 12}" y="${Y(v) + 6}" text-anchor="end" font-size="17" fill="#8b8a84">${v}</text>`; if (v) h += `<line x1="${L}" y1="${Y(v)}" x2="${R}" y2="${Y(v)}" stroke="#e6e5df"/>`; });
+    data.forEach(([d, v], i) => {
+      const x = X(d), y = Math.min(Y(v), B - 4);
+      h += `<rect class="hb" x="${x - 4}" y="${y}" width="8" height="${B - y}" fill="${d < '2026-05' ? '#E8B23A' : '#4B2E83'}" style="transform-origin:${x}px ${B}px; transform:scaleY(0); transition:transform .6s ${0.3 + i * .05}s cubic-bezier(.2,.7,.2,1)"/>`;
+    });
+    h += `<text x="${X('2026-04-15') + 10}" y="${Y(8) - 10}" font-size="19" fill="#8a6200">April: 9 commits</text>`;
+    h += `<text x="${X('2026-10-27') - 8}" y="${Y(55) - 52}" text-anchor="end" font-size="19" fill="#191919">Oct 27: the spring work</text><text x="${X('2026-10-27') - 8}" y="${Y(55) - 28}" text-anchor="end" font-size="19" fill="#191919">goes in: 1,611 lines of code and docs</text>`;
+    h += `<line x1="${X('2026-10-27')}" y1="${Y(55) - 22}" x2="${X('2026-10-27')}" y2="${Y(3) - 6}" stroke="#191919" stroke-dasharray="4 4"/>`;
+    h += `<text x="${L}" y="${Tp - 12}" font-size="17" fill="#8b8a84">commits per day</text>`;
+    svg.innerHTML = h;
+    requestAnimationFrame(() => requestAnimationFrame(() => svg.querySelectorAll('.hb').forEach(b => b.style.transform = 'scaleY(1)')));
+    return {};
+  },
+  mem(s){
+    const c = Clock(), sess = s.querySelector('#memsess'), title = s.querySelector('#memtitle'), st = s.querySelector('#memst'),
+      ctx = s.querySelector('#memctx'), work = s.querySelector('#memwork'), pipe = s.querySelector('#mempipe'),
+      logc = s.querySelector('#memlog'), planc = s.querySelector('#memplan'), F = n => s.querySelector('[data-d="' + n + '"]');
+    let n = 0, ticks = 0;
+    function chip(parent, t){ const e = document.createElement('span'); e.className = 'chip'; e.textContent = t; parent.appendChild(e); }
+    function session(t){
+      n++; title.textContent = 'Session ' + n; sess.classList.remove('gone');
+      ctx.innerHTML = '<span class="empty">knows nothing about your game</span>'; work.innerHTML = ''; st.textContent = 'starts';
+      const reads = [['CLAUDE.md','the rules'],['GDD.md','the game'],['DEVPLAN.md','the stages'],['DEVLOG.md', n === 1 ? 'no entries yet' : (n - 1) + ' past session' + (n > 2 ? 's' : '')]];
+      c.at(t + 1200, () => { st.textContent = 'reads the repo'; pipe.classList.add('on'); ctx.innerHTML = ''; });
+      reads.forEach(([f, what], i) => c.at(t + 1500 + i * 700, () => { F(f).classList.add('read'); chip(ctx, what); }));
+      c.at(t + 4600, () => { pipe.classList.remove('on'); s.querySelectorAll('.repo .file').forEach(e => e.classList.remove('read')); st.textContent = 'works on stage ' + n; chip(work, 'writes code'); F('code').classList.add('wrote'); });
+      c.at(t + 5600, () => chip(work, 'checks in the browser'));
+      c.at(t + 6800, () => { st.textContent = 'runs /log-session'; pipe.classList.add('on'); F('DEVLOG.md').classList.add('wrote'); logc.textContent = n + (n === 1 ? ' entry' : ' entries'); });
+      c.at(t + 7400, () => { F('DEVPLAN.md').classList.add('wrote'); ticks++; planc.textContent = 'stage ' + n + ' ✓'; });
+      c.at(t + 8600, () => { pipe.classList.remove('on'); s.querySelectorAll('.repo .file').forEach(e => e.classList.remove('wrote')); st.textContent = 'ends: everything they knew is gone'; sess.classList.add('gone'); ctx.innerHTML = ''; work.innerHTML = ''; });
+      return t + 10400;
+    }
+    function run(){ c.clear(); n = 0; logc.textContent = ''; planc.textContent = ''; let t = 300; for (let i = 0; i < 3; i++) t = session(t); c.at(t + 1000, run); }
+    run(); return { stop(){ c.clear(); } };
+  },
+  zoom(s){
+    /* A screenshot in a 1180px-wide frame; each build zooms to a region [x, y, w] in image pixels. */
+    const box = s.querySelector('.ccz'), img = box.querySelector('img');
+    const nat = +box.dataset.nat, R = JSON.parse(box.dataset.zoom), k = 1180 / nat;
+    return { build(n){
+      const [x, y, w] = R[Math.min(n, R.length - 1)], sc = nat / w;
+      img.style.transform = `translate(${-x * k * sc}px, ${-y * k * sc}px) scale(${sc})`;
+    } };
+  },
+  strip(s){ return {}; },
+  need(s){
+    const c = Clock(), rows = [...s.querySelectorAll('.nd')];
+    rows.forEach(r => r.classList.remove('done'));
+    rows.forEach((r, i) => c.at(1400 + i * 700, () => r.classList.add('done')));
+    return { stop(){ c.clear(); } };
+  }
+};
+
+/* The 56 script tags, in the order the public game lists them. */
+(function(){
+  const srcs = 'util.js,timer.js,assetmanager.js,components/position.js,components/velocity.js,components/sprite.js,components/animator.js,components/collider.js,components/facing.js,components/text.js,components/playercontrolled.js,components/agent.js,components/inventory.js,components/skills.js,components/schedule.js,components/npc.js,components/task.js,components/project.js,components/commitment.js,components/quarter.js,components/critter.js,systems/pathfinding.js,systems/clock.js,systems/season.js,systems/schedule.js,systems/playerinput.js,systems/npc.js,systems/taskinteraction.js,systems/npcdialogue.js,systems/registration.js,systems/shop.js,systems/calendar.js,systems/movement.js,systems/critters.js,systems/camera.js,systems/animation.js,systems/lighting.js,systems/rain.js,systems/wisps.js,systems/render.js,systems/projectui.js,systems/ui.js,systems/sleep.js,systems/scene.js,maps/campus.js,maps/tilesets.js,maps/autotile.js,maps/buildingkit.js,entities/charactersheets.js,entities/props.js,entities/student.js,entities/projects.js,entities/courses.js,setup.js,gameengine.js,main.js'.split(',');
+  const line = s => '<span class="tag">&lt;script</span> <span class="at">src</span>=<span class="str">"' + s + '"</span><span class="tag">&gt;&lt;/script&gt;</span>';
+  const one = srcs.map(line).join('\n');
+  document.getElementById('roll').innerHTML = one + '\n' + one;
+})();
+
+/* ---------- Runtime ---------- */
+const maxB = s => Math.max(0, ...[...s.querySelectorAll('[data-b]')].map(e => +e.dataset.b));
+function applyBuild(){
+  const s = slides[at];
+  s.querySelectorAll('[data-b]').forEach(e => e.classList.toggle('b-on', +e.dataset.b <= build));
+  if (cur && cur.build) cur.build(build);
+}
+function show(i, b){
+  if (cur && cur.stop) cur.stop(); cur = null;
+  slides.forEach(s => { s.classList.remove('on'); const v = s.querySelector('video'); if (v) v.pause(); });
+  at = i; const s = slides[at]; build = b === 'end' ? maxB(s) : 0;
+  void s.offsetWidth; s.classList.add('on');
+  const v = s.querySelector('video'); if (v) { v.currentTime = 0; v.play().catch(() => {}); }
+  if (s.dataset.fx && FX[s.dataset.fx]) cur = FX[s.dataset.fx](s) || {};
+  applyBuild();
+  document.getElementById('num').textContent = (at + 1) + ' / ' + slides.length;
+  document.getElementById('barfill').style.width = ((at + 1) / slides.length * 100) + '%';
+  [...document.querySelectorAll('#toclist li[data-i]')].forEach(li => li.classList.toggle('here', +li.dataset.i === at));
+  try { history.replaceState(null, '', '#' + (at + 1)); } catch (e) {}
+}
+function go(d){
+  const s = slides[at];
+  if (d > 0 && build < maxB(s)) { build++; applyBuild(); return; }
+  if (d < 0 && build > 0) { build--; applyBuild(); return; }
+  const n = at + d; if (n < 0 || n >= slides.length) return;
+  show(n, d < 0 ? 'end' : 0);
+}
+/* Slide list */
+const tl = document.getElementById('toclist'), toc = document.getElementById('toc');
+slides.forEach((s, i) => {
+  if (s.dataset.part) { const p = document.createElement('li'); p.className = 'part'; p.textContent = s.dataset.part; tl.appendChild(p); }
+  const li = document.createElement('li'); li.dataset.i = i;
+  const say = s.querySelector('.say');
+  li.innerHTML = '<button><span class="n">' + (i + 1) + '</span><span></span></button>';
+  li.querySelector('span:last-child').textContent = say ? say.textContent.trim() : 'Slide ' + (i + 1);
+  li.firstChild.onclick = () => { show(i, 0); toc.hidden = true; };
+  tl.appendChild(li);
+});
+document.getElementById('btoc').onclick = () => { toc.hidden = !toc.hidden; };
+document.getElementById('bprev').onclick = () => go(-1);
+document.getElementById('bnext').onclick = () => go(1);
+document.getElementById('turnok').onclick = () => document.body.classList.add('turned');
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  switch (e.key) {
+    case 'ArrowRight': case 'ArrowDown': case ' ': case 'PageDown': e.preventDefault(); go(1); break;
+    case 'ArrowLeft': case 'ArrowUp': case 'PageUp': e.preventDefault(); go(-1); break;
+    case 'Home': show(0, 0); break;
+    case 'End': show(slides.length - 1, 'end'); break;
+    case 't': case 'T': toc.hidden = !toc.hidden; break;
+    case 'Escape': toc.hidden = true; break;
+    case 'r': case 'R': show(at, 0); break;
+    case 'b': case 'B': document.body.classList.toggle('blank'); break;
+    case 'f': case 'F': if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); break;
+  }
+});
+const fromHash = () => { const h = parseInt(location.hash.slice(1), 10); return h > 0 && h <= slides.length ? h - 1 : 0; };
+addEventListener('hashchange', () => { const i = fromHash(); if (i !== at) show(i, 0); });
+show(fromHash(), 0);
+})();
+</script>
+</body>
+</html>

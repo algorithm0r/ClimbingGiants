@@ -1,0 +1,997 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Project Skeleton</title>
+<style>
+:root{
+  --bg:#FAFAF7; --subtle:#F0F0EB; --ink:#191919; --gray:#5f5f5c; --rule:#D9D8D2;
+  --term:#4B2E83;
+  --term-soft:rgba(75,46,131,.10);
+  --gold:#E8B23A; --gold-soft:rgba(232,178,58,.22);
+  --ok:#2E7D4F; --bad:#C0392B; --warn:#D9822B;
+  --night:#14121c; --night2:#1f1c2b;
+  --mono:"Cascadia Mono","Cascadia Code",Consolas,"Roboto Mono",monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:#0d0c12; color:var(--ink); overflow:hidden;
+  font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,system-ui,sans-serif; -webkit-font-smoothing:antialiased}
+body.blank .deck{visibility:hidden}
+
+/* The stage */
+.deck{position:fixed; left:50%; top:50%; width:1600px; height:900px; transform-origin:0 0; background:var(--bg); overflow:hidden}
+.s{position:absolute; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; gap:30px; padding:50px 80px 64px}
+.s.on{display:flex}
+.s.dark{background:var(--night); color:#F4F1E8}
+.say{margin:0; max-width:1340px; text-align:center; text-wrap:balance; font-size:50px; line-height:1.14; font-weight:700; letter-spacing:-.01em}
+.sub{margin:-12px 0 0; max-width:1240px; text-align:center; text-wrap:balance; font-size:27px; line-height:1.38; color:var(--gray)}
+.dark .sub{color:#C9C4B6}
+.t{color:var(--term)} .dark .t{color:#C9B6F2}
+code,.mono{font-family:var(--mono)}
+.say code,.sub code{font-size:.9em; background:var(--subtle); padding:.02em .25em; border-radius:4px}
+.dark .sub code{background:#2a2638}
+.sec{position:absolute; left:28px; top:20px; font-size:17px; letter-spacing:.08em; text-transform:uppercase; color:#8b8a84; font-weight:600}
+.dark .sec{color:#8f89a3}
+/* Which game a slide shows, bottom left. The demo videos carry the same label.
+   "Magic Village Builder" is a working title: find and replace it in this file to rename it. */
+.whichgame{position:absolute; left:28px; bottom:14px; z-index:5; display:flex; gap:10px; align-items:center}
+.whichgame span{height:34px; padding:0 15px; border-radius:8px; display:inline-flex; align-items:center; gap:9px; font-size:20px; font-weight:700; color:#fff; white-space:nowrap}
+.whichgame small{font-size:16px; font-weight:400; opacity:.9}
+.whichgame .wu{background:#4B2E83} .whichgame .mv{background:#2E7D4F} .whichgame .st{background:#3F6E94}
+.dark .whichgame .wu{background:#6A4BB0}
+.mvname{color:#8FD9AE; font-weight:600}
+.ph{display:inline-block; font-size:15px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:#fff; background:var(--warn); border-radius:4px; padding:3px 9px}
+
+/* Entry animation: the visual is there at once, the words arrive after it. */
+.s.on .rise{animation:rise .7s cubic-bezier(.2,.7,.2,1) both; animation-delay:var(--d,0s)}
+.s.on .pop{animation:pop .5s cubic-bezier(.2,.9,.3,1.3) both; animation-delay:var(--d,0s)}
+.s.on .fade{animation:fade .8s ease both; animation-delay:var(--d,0s)}
+@keyframes rise{from{opacity:0; transform:translateY(22px)}to{opacity:1; transform:none}}
+@keyframes pop{from{opacity:0; transform:scale(.85)}to{opacity:1; transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+[data-b]{transition:opacity .45s ease, transform .45s ease}
+[data-b]:not(.b-on){opacity:0; transform:translateY(14px); pointer-events:none}
+
+/* Shared pieces from the earlier decks */
+.bw{background:#fff; border-radius:12px; box-shadow:0 14px 40px rgba(20,18,28,.22), 0 0 0 1px rgba(0,0,0,.08); overflow:hidden; display:flex; flex-direction:column}
+.bw .bar{height:46px; background:#E9E8E3; display:flex; align-items:center; gap:10px; padding:0 14px; flex:none}
+.bw .dots{display:flex; gap:7px}
+.bw .dots i{width:12px; height:12px; border-radius:50%; background:#c9c7bf}
+.bw .addr{flex:1; height:30px; border-radius:15px; background:#fff; display:flex; align-items:center; padding:0 14px; font-size:17px; color:#444; font-family:var(--mono); white-space:nowrap; overflow:hidden}
+.bw .body{position:relative; flex:1; background:#1d1b26; display:flex; align-items:center; justify-content:center; overflow:hidden}
+canvas.px{image-rendering:pixelated; display:block}
+.code{background:#1E1C27; color:#E8E4D8; border-radius:10px; padding:18px 22px; font-family:var(--mono); font-size:21px; line-height:1.5; white-space:pre; text-align:left; box-shadow:0 10px 30px rgba(20,18,28,.18)}
+.code .fn-name{display:block; font-size:15px; color:#9d97b3; margin:-4px 0 8px; letter-spacing:.04em}
+.k{color:#C9A0FF} .str{color:#9FDB8A} .c{color:#8a8599} .n{color:#F5C46B}
+.hl{background:rgba(232,178,58,.25); border-radius:3px; box-shadow:0 0 0 3px rgba(232,178,58,.25)}
+.file{display:flex; align-items:center; gap:12px; font-family:var(--mono); font-size:22px; background:#fff; border:1px solid var(--rule); border-radius:8px; padding:10px 16px}
+.file i{width:30px; height:36px; border-radius:3px 9px 3px 3px; flex:none; display:grid; place-items:center; font-style:normal; font-size:11px; font-weight:800; color:#fff; font-family:"Segoe UI",sans-serif}
+.f-md i{background:#5B5B66} .f-dir i{background:#E8B23A; border-radius:3px} .f-js i{background:#D9A520}
+.av{min-width:40px; padding:0 6px; height:40px; border-radius:50%; display:grid; place-items:center; color:#fff; font-weight:700; font-size:18px; flex:none}
+.av.cl{background:#D97757} .av.me{background:var(--term)}
+.doc{background:#fff; border:1px solid var(--rule); border-radius:10px; padding:26px 32px; box-shadow:0 10px 30px rgba(20,18,28,.1); text-align:left}
+.doc .fn{font-family:var(--mono); font-size:17px; color:var(--gray); margin-bottom:10px}
+.chip{display:inline-block; padding:7px 13px; border-radius:7px; background:var(--subtle); border:1px solid var(--rule); font-family:var(--mono); font-size:18px; margin:0 3px; transition:all .4s}
+.phframe{border:4px dashed #c9c7bf; border-radius:14px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; background:repeating-linear-gradient(135deg,#f6f5f0 0 22px,#efeee8 22px 44px); text-align:center}
+.phframe p{margin:0; font-size:24px; color:var(--gray); max-width:760px}
+.msg{display:flex; gap:14px; align-items:flex-start; transition:opacity .4s, transform .4s}
+.msg.hide{opacity:0; transform:translateY(12px)}
+.bub{background:#fff; border:1px solid var(--rule); border-radius:12px; padding:12px 18px; font-size:20px; line-height:1.4; text-align:left}
+.msg.me .bub{background:#F3EFFA; border-color:#d6cbe9}
+.when{font-size:15px; color:var(--gray); margin-bottom:4px; font-family:var(--mono)}
+.commit{background:#1E1C27; color:#E8E4D8; border-radius:10px; padding:14px 18px; font-family:var(--mono); font-size:17px; line-height:1.5}
+.commit .h{color:#F5C46B}
+
+/* ---------- Slide-specific ---------- */
+/* Cover */
+#cover video{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter:saturate(1.05)}
+#cover .veil{position:absolute; inset:0; background:linear-gradient(180deg, rgba(20,18,28,0) 35%, rgba(20,18,28,.78) 72%, rgba(20,18,28,.95))}
+#cover .words{position:absolute; left:90px; right:90px; bottom:80px; text-align:left}
+#cover .course{font-size:22px; letter-spacing:.1em; text-transform:uppercase; color:var(--gold); font-weight:700; margin:0 0 14px}
+#cover .say{text-align:left; font-size:64px; max-width:1200px; color:#fff}
+#cover .last{margin:16px 0 0; font-size:26px; color:#C9C4B6}
+
+/* File tree */
+.tree{font-family:var(--mono); font-size:19px; line-height:1.36; text-align:left; background:#fff; border:1px solid var(--rule); border-radius:10px; padding:16px 22px; box-shadow:0 10px 30px rgba(20,18,28,.08)}
+.tree div{padding:0 8px; border-radius:5px; transition:background .35s, color .35s, opacity .35s; white-space:nowrap}
+.tree .d{font-weight:700; color:#8a6a10}
+.tree .in{padding-left:30px}
+.tree .lit{background:var(--gold-soft)}
+.tree .nw{color:var(--term)}
+.tree .nw::after{content:"new"; margin-left:10px; font-family:"Segoe UI",sans-serif; font-size:12px; font-weight:800; letter-spacing:.06em; color:#fff; background:var(--term); border-radius:4px; padding:1px 6px; vertical-align:2px}
+
+/* Starter running */
+.run{display:grid; grid-template-columns:360px 680px; gap:60px; align-items:center}
+.run .bw{height:470px}
+.keys{position:absolute; right:16px; bottom:14px; display:grid; grid-template-columns:repeat(3,38px); grid-template-rows:38px 38px; gap:5px}
+.keys i{display:grid; place-items:center; border-radius:6px; background:rgba(255,255,255,.12); color:#ddd; font-style:normal; font-size:18px; transition:background .15s}
+.keys i.on{background:var(--gold); color:#191919}
+
+/* Three games */
+.three{display:grid; grid-template-columns:repeat(3,430px); gap:40px}
+.game h4{margin:0 0 10px; font-size:23px; font-weight:700}
+.game h4 span{display:block; font-size:16px; font-weight:400; color:var(--gray)}
+.game .media{width:430px; height:230px; border-radius:10px; overflow:hidden; background:#1d1b26; box-shadow:0 10px 26px rgba(20,18,28,.2)}
+.game .media video,.game .media canvas{width:100%; height:100%; object-fit:cover; display:block}
+.meters{margin-top:14px; display:flex; flex-direction:column; gap:8px}
+.mt{display:grid; grid-template-columns:190px 1fr 70px; align-items:center; gap:10px; font-size:18px}
+.mt .tr{height:18px; background:var(--subtle); border-radius:9px; overflow:hidden}
+.mt .tr i{display:block; height:100%; width:0; border-radius:9px; background:var(--term); transition:width 1s cubic-bezier(.2,.7,.2,1)}
+.mt.ln .tr i{background:var(--gold)}
+.mt b{font-family:var(--mono); text-align:right; font-weight:700}
+
+/* First commit */
+.origin{display:grid; grid-template-columns:440px 900px; gap:50px; align-items:center}
+.origin .left{display:flex; flex-direction:column; gap:18px}
+.fgrid{display:grid; grid-template-columns:repeat(3,1fr); gap:14px; align-items:start}
+.fcol{display:flex; flex-direction:column; gap:14px}
+.fblk{border:1px solid var(--rule); border-radius:10px; padding:8px 10px 10px; background:#fff; display:flex; flex-direction:column; gap:4px}
+.fblk h5{margin:0 0 4px; font-family:var(--mono); font-size:15px; font-weight:700; color:var(--gray)}
+.fgrid span{height:27px}
+.fgrid span{font-family:var(--mono); font-size:15px; display:flex; align-items:center; padding:0 9px; border-radius:5px; white-space:nowrap; opacity:0; transition:opacity .4s, transform .6s cubic-bezier(.2,.7,.2,1)}
+.fgrid span.z{background:#FFF3D6; border:1px solid #E8C770}
+.fgrid span.w{background:#EFEAF8; border:1px solid #c9bde3}
+.fgrid span.z{transform:translateX(-260px)}
+.fgrid span.w{transform:scale(.7)}
+.fgrid span.in{opacity:1; transform:none}
+.legend{display:flex; gap:22px; font-size:18px; color:var(--gray); margin-top:12px}
+.legend i{display:inline-block; width:16px; height:16px; border-radius:4px; vertical-align:-2px; margin-right:6px}
+
+/* Loop code */
+.loopv{display:grid; grid-template-columns:840px 480px; gap:40px; align-items:center}
+.loopv .code{font-size:17px}
+.loopv .code div{padding:0 6px; border-radius:4px; transition:background .3s, box-shadow .3s}
+.lsteps{display:flex; flex-direction:column; gap:12px}
+.lst{display:grid; grid-template-columns:44px 1fr; gap:14px; align-items:center; font-size:22px; line-height:1.3; padding:10px 14px; border-radius:10px; border:2px solid transparent; transition:all .3s}
+.lst i{width:44px; height:44px; border-radius:50%; background:#c9c7bf; color:#fff; display:grid; place-items:center; font-style:normal; font-weight:700; transition:background .3s}
+.lst.go{border-color:var(--gold); background:#FFF8E6}
+.lst.go i{background:var(--term)}
+.lst small{display:block; font-size:17px; color:var(--gray); font-family:var(--mono)}
+
+/* Systems one at a time */
+.sysrun{display:grid; grid-template-columns:560px 700px; gap:50px; align-items:center}
+.sysrun .bw{height:430px}
+.pipe3{display:flex; align-items:center; gap:14px; margin-bottom:22px}
+.sys{flex:1; padding:12px 10px; border-radius:10px; background:#fff; border:2px solid var(--rule); text-align:center; font-family:var(--mono); font-size:19px; transition:all .25s}
+.sys.go{border-color:var(--term); background:#F3EFFA; box-shadow:0 0 0 5px var(--term-soft)}
+.arr{width:26px; height:4px; background:#bbb; position:relative; flex:none}
+.arr::after{content:""; position:absolute; right:-4px; top:-6px; border:8px solid transparent; border-left:10px solid #bbb; border-right:0}
+.ent{background:#1E1C27; color:#E8E4D8; border-radius:10px; padding:16px 22px; font-family:var(--mono); font-size:20px; line-height:1.55}
+.ent .row{display:grid; grid-template-columns:230px 1fr; padding:2px 8px; border-radius:5px; transition:background .25s}
+.ent .row.go{background:rgba(232,178,58,.28)}
+.ent .nm{color:#C9A0FF}
+.ent .note{margin-top:10px; font-size:15px; color:#9d97b3; font-family:"Segoe UI",sans-serif}
+
+/* Three system lists */
+.lists{display:grid; grid-template-columns:300px 420px 420px; gap:50px; align-items:start}
+.lists h4{margin:0 0 8px; font-size:21px}
+.lists h4 span{font-weight:400; color:var(--gray); font-size:17px}
+.slist{font-family:var(--mono); font-size:16px; line-height:1.18}
+.slist div{padding:1px 8px; border-radius:4px; transition:background .2s}
+.slist div b{display:inline-block; width:28px; color:#999; font-weight:400}
+.slist div.key{color:var(--term); font-weight:700}
+.slist div.go{background:var(--gold-soft)}
+
+/* Script tags */
+.tags{display:grid; grid-template-columns:920px 420px; gap:50px; align-items:center}
+.tagl{font-family:var(--mono); font-size:16px; line-height:1.3; background:#1E1C27; color:#E8E4D8; border-radius:10px; padding:14px 20px; text-align:left}
+.tagl div{display:grid; grid-template-columns:575px 1fr; gap:14px; padding:1px 6px; border-radius:4px; opacity:.25; transition:opacity .25s, background .25s}
+.tagl div.on{opacity:1}
+.tagl div.go{background:rgba(232,178,58,.25)}
+.tagl .cm{color:#8a8599}
+.tagl .df{color:#9FDB8A; font-family:"Segoe UI",sans-serif; font-size:16px}
+.tagl .rn{color:#F5C46B; font-weight:700}
+
+/* Building an entity */
+.build{display:grid; grid-template-columns:660px 640px; gap:50px; align-items:center}
+.build .code{font-size:18px}
+.asm{position:relative; width:640px; height:440px}
+.asm .box{position:absolute; left:150px; top:40px; width:470px; height:360px; border:3px dashed #b9b6ad; border-radius:14px}
+.asm .box b{position:absolute; left:16px; top:-16px; background:var(--bg); padding:0 8px; font-size:18px; color:var(--gray); font-family:var(--mono); font-weight:600}
+.comp{position:absolute; width:430px; padding:10px 14px; border-radius:9px; background:#fff; border:2px solid var(--term); font-family:var(--mono); font-size:18px; box-shadow:0 6px 16px rgba(20,18,28,.12); transition:left .8s cubic-bezier(.2,.7,.2,1), top .8s cubic-bezier(.2,.7,.2,1), opacity .4s}
+.comp small{display:block; color:var(--gray); font-size:15px}
+.asm canvas{position:absolute; left:0; top:300px}
+
+/* Falling ball */
+.ball{display:grid; grid-template-columns:440px 450px 440px; gap:35px; align-items:center}
+.bsteps{display:flex; flex-direction:column; gap:10px}
+.bst{display:grid; grid-template-columns:40px 1fr; gap:12px; align-items:start; font-size:20px; line-height:1.3; padding:8px 12px; border-radius:10px; border:2px solid transparent; transition:all .3s}
+.bst i{width:40px; height:40px; border-radius:50%; background:var(--term); color:#fff; display:grid; place-items:center; font-style:normal; font-weight:700}
+.bst code{display:block; font-size:16px; color:var(--term)}
+.bst.go{border-color:var(--gold); background:#FFF8E6}
+.ball .code{font-size:16px; min-height:300px; padding:14px 18px}
+.ball .bw{height:376px}
+
+/* Player and NPC */
+.pair{display:grid; grid-template-columns:150px 330px 70px 330px 150px; align-items:center}
+.pair canvas{justify-self:center}
+.pcol h4{margin:0 0 8px; font-size:19px; font-family:var(--mono); text-align:center}
+.pcol h4 span{display:block; font-family:"Segoe UI",sans-serif; font-weight:400; color:var(--gray); font-size:16px}
+.pc{font-family:var(--mono); font-size:18px; padding:5px 12px; margin:5px 0; border-radius:7px; background:#fff; border:1px solid var(--rule); opacity:0; transform:translateY(8px); transition:all .35s}
+.pc.in{opacity:1; transform:none}
+.pc.diff{border:2px solid var(--gold); background:#FFF8E6; font-weight:700}
+.pc small{color:var(--gray); font-size:14px; font-family:"Segoe UI",sans-serif}
+.eq{display:flex; flex-direction:column; align-items:center; padding-top:38px}
+.eq span{height:37px; display:grid; place-items:center; font-size:22px; color:var(--ok); font-weight:700; opacity:0; transition:opacity .35s}
+.eq span.in{opacity:1}
+.eq span.x{color:var(--warn)}
+
+/* Crows commit */
+.crows{display:grid; grid-template-columns:600px 720px; gap:50px; align-items:center}
+.crows .bw{height:440px}
+.cfiles{display:flex; flex-direction:column; gap:7px}
+.cf{display:grid; grid-template-columns:270px 1fr 70px; gap:12px; align-items:center; font-family:var(--mono); font-size:17px; padding:3px 8px; border-radius:6px}
+.cf .tr{height:16px; border-radius:8px; background:var(--subtle); overflow:hidden}
+.cf .tr i{display:block; height:100%; width:0; background:#9a9890; border-radius:8px; transition:width .8s cubic-bezier(.2,.7,.2,1)}
+.cf b{text-align:right; font-weight:600}
+.cf.key{background:var(--gold-soft)}
+.cf.key .tr i{background:var(--term)}
+.cf.key span:first-child{font-weight:700}
+
+/* Where code lives */
+.where{display:grid; grid-template-columns:440px 640px; gap:80px; align-items:center}
+.ask{display:flex; flex-direction:column; gap:22px}
+.ask .q{font-size:30px; font-weight:600; min-height:80px; transition:opacity .3s}
+.ask .a{display:inline-flex; align-self:flex-start; transition:opacity .3s}
+
+/* CLAUDE.md read */
+.cmd{display:grid; grid-template-columns:640px 640px; gap:60px; align-items:center}
+.cmd .doc{font-size:18px; line-height:1.45; padding:22px 28px}
+.cmd .doc .h2{font-weight:700; font-size:20px; margin-top:10px}
+.cmd .doc .h1{font-weight:800; font-size:23px}
+.cmd .doc .rl{font-family:var(--mono); font-size:16px; padding-left:14px; color:#333}
+.cmd .doc .h2.lit{background:var(--gold-soft); border-radius:4px}
+.term{background:#1E1C27; color:#E8E4D8; border-radius:12px; padding:18px 22px; font-family:var(--mono); font-size:19px; line-height:1.6; min-height:330px; box-shadow:0 10px 30px rgba(20,18,28,.18)}
+.term .top{color:#9d97b3; font-size:16px; margin-bottom:8px}
+.term .ok{color:#9FDB8A}
+.term .rd{color:#F5C46B}
+
+/* Prompts to rules */
+.rules{display:grid; grid-template-columns:640px 120px 620px; align-items:center}
+.rules .tl{display:flex; flex-direction:column; gap:14px}
+.rules .bub{font-size:19px}
+.arrbig{height:6px; background:repeating-linear-gradient(90deg,var(--gold) 0 14px,transparent 14px 26px); background-size:26px 6px; position:relative; margin:0 18px}
+.s.on .arrbig{animation:march .8s linear infinite}
+@keyframes march{to{background-position-x:26px}}
+.arrbig::after{content:""; position:absolute; right:-6px; top:-9px; border:12px solid transparent; border-left:16px solid var(--gold); border-right:0}
+.rules .doc{font-size:18px; line-height:1.45; padding:22px 26px}
+.rules .doc .h2{font-weight:700; font-size:20px; margin-bottom:6px}
+.rules .doc .rl{font-family:var(--mono); font-size:16px; padding:3px 8px; margin:3px 0; border-radius:5px; opacity:0; transform:translateX(-10px); transition:all .4s}
+.rules .doc .rl.in{opacity:1; transform:none}
+.rules .doc .rl b{font-weight:700}
+.rules .doc .rl em{font-style:normal; font-family:"Segoe UI",sans-serif; font-size:13px; font-weight:800; letter-spacing:.05em; color:#fff; background:#9a9890; border-radius:4px; padding:1px 6px; margin-left:6px}
+
+/* /new-game */
+.ng{display:grid; grid-template-columns:560px 760px; gap:60px; align-items:center}
+.ng .term{min-height:0; font-size:16px; line-height:1.45}
+.ng .term .q{color:#bdb6d0; margin-top:8px}
+.ng .term .a{color:#F5C46B; padding-left:22px}
+.ng .doc{font-size:17px; line-height:1.4; padding:20px 26px}
+.ng .doc .h2{font-family:var(--mono); font-weight:700; font-size:18px; margin-top:8px}
+.ng .doc .rl{font-size:16px; padding-left:16px; color:#333}
+.ng .doc .lit{background:var(--gold-soft); border-radius:4px}
+
+/* Your skeleton */
+.talk{display:grid; grid-template-columns:640px 660px; gap:60px; align-items:center}
+.steps{display:flex; flex-direction:column; gap:14px}
+.stp{display:grid; grid-template-columns:44px 1fr; gap:14px; align-items:start; font-size:22px; line-height:1.3}
+.stp i{width:44px; height:44px; border-radius:50%; background:var(--term); color:#fff; display:grid; place-items:center; font-style:normal; font-weight:700}
+.stp .q{font-family:var(--mono); font-size:17px; color:var(--gray); display:block; margin-top:4px}
+
+/* Demo frames */
+.shot{margin:0}
+.shot img{display:block; width:640px; border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,.15); border:1px solid #e3e1da}
+.shot figcaption{margin-top:10px; font-size:18px; color:var(--gray); text-align:center}
+.gap .shot img{width:700px}
+
+/* What the answers leave open */
+.gap{display:grid; grid-template-columns:700px 580px; gap:50px; align-items:center}
+.gap .doc{font-size:20px; line-height:1.4}
+.gap .ga{padding:6px 0; border-bottom:1px solid #eeede8; color:#333}
+.gap .ga:last-child{border-bottom:0}
+.open h4{margin:0 0 12px; font-size:20px; letter-spacing:.06em; text-transform:uppercase; color:var(--warn)}
+.go2{font-size:22px; line-height:1.3; padding:10px 16px; margin:8px 0; border-radius:9px; border:2px dashed #d9b48a; background:#FFF8EE; opacity:0; transform:translateX(-12px); transition:all .4s}
+.go2.in{opacity:1; transform:none}
+
+/* Hand-off */
+.mosaic{display:grid; grid-template-columns:repeat(6, 216px); gap:12px}
+.mosaic img{width:216px; height:122px; object-fit:cover; border-radius:6px; display:block}
+.cap{font-size:19px; color:#9d97b3; margin-top:-14px}
+
+/* Chrome around the deck */
+.deck-bar{position:fixed; left:0; right:0; bottom:0; height:4px; background:#24212e; z-index:40}
+.deck-bar i{display:block; height:100%; width:0; background:var(--gold)}
+.ui{position:fixed; right:14px; bottom:12px; z-index:41; display:flex; gap:6px; align-items:center; font-size:14px; color:#aaa}
+.ui button{font:inherit; border:1px solid #3a3648; background:#1b1924; color:#ddd; border-radius:5px; padding:4px 10px; cursor:pointer}
+.ui button:hover{background:#2a2638}
+.ui .num{font-variant-numeric:tabular-nums; margin-right:6px}
+.toc{position:fixed; top:0; right:0; bottom:0; width:min(420px,92vw); background:#fff; z-index:60; overflow:auto; box-shadow:-10px 0 30px rgba(0,0,0,.3); padding:10px 0}
+.toc[hidden]{display:none}
+.toc button{display:flex; gap:10px; width:100%; text-align:left; border:0; background:none; padding:7px 16px; font:inherit; font-size:14px; cursor:pointer; color:#222}
+.toc button:hover,.toc li.here button{background:var(--term-soft)}
+.toc .n{width:2em; text-align:right; color:#888; flex:none}
+.toc ol{list-style:none; margin:0; padding:0}
+.toc li.part{margin-top:8px; padding:4px 16px; font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--term)}
+.turn{position:fixed; inset:0; z-index:80; background:rgba(13,12,18,.92); color:#eee; display:none; flex-direction:column; align-items:center; justify-content:center; gap:12px; text-align:center; padding:30px; font-size:18px}
+.turn button{font:inherit; margin-top:10px; padding:6px 16px; border-radius:6px; border:1px solid #777; background:#222; color:#eee}
+@media (orientation:portrait) and (max-width:820px){ body:not(.turned) .turn{display:flex} }
+</style>
+</head>
+<body>
+<div class="deck" id="deck">
+
+<section class="s dark" id="cover" data-part="1 · One folder layout, three games">
+  <video src="img/pls-day-clip.mp4" autoplay muted loop playsinline></video>
+  <div class="veil"></div>
+  <div class="words">
+    <p class="course rise" style="--d:.6s">Building a web game with an AI agent</p>
+    <p class="say rise" style="--d:.9s">The project skeleton</p>
+    <p class="last rise" style="--d:1.2s">Last time: tools, folder and git</p>
+  </div>
+  <div class="whichgame"><span class="wu">Wonderwood University</span></div>
+</section>
+
+<section class="s" data-fx="starter">
+  <span class="sec">1 · One folder layout, three games</span>
+  <div class="run">
+    <div class="tree fade">
+      <div class="d">components/</div><div class="in">box.js</div><div class="in">playercontrolled.js</div><div class="in">position.js</div><div class="in">velocity.js</div>
+      <div class="d">entities/</div><div class="in">player.js</div>
+      <div class="d">systems/</div><div class="in">movement.js</div><div class="in">playerinput.js</div><div class="in">render.js</div>
+      <div>assetmanager.js</div><div>gameengine.js</div><div>index.html</div><div>main.js</div><div>timer.js</div><div>util.js</div><div>README.md</div>
+    </div>
+    <div class="bw"><div class="bar"><div class="dots"><i></i><i></i><i></i></div><div class="addr">Entity-Component-System-Game-Engine/index.html</div></div>
+      <div class="body"><canvas id="stcv" width="565" height="424"></canvas>
+        <div class="keys" id="stkeys"><span></span><i data-k="up">↑</i><span></span><i data-k="left">←</i><i data-k="down">↓</i><i data-k="right">→</i></div></div></div>
+  </div>
+  <p class="say rise" style="--d:.9s">The <span class="t">starter engine</span> is a working game in which the arrow keys move one blue square.</p>
+  <p class="sub rise" style="--d:1.1s">Its folders follow ECS (entity, component, system): entities are the things in the game, components hold their data, and systems run the behavior. It is at github.com/algorithm0r/Entity-Component-System-Game-Engine.</p>
+  <div class="whichgame"><span class="st">The starter engine</span></div>
+</section>
+
+<section class="s" data-fx="three">
+  <span class="sec">1 · One folder layout, three games</span>
+  <div class="three">
+    <div class="game"><h4>The starter engine<span>written December 2026</span></h4><div class="media"><canvas id="thcv" width="430" height="230"></canvas></div>
+      <div class="meters" data-v="4,3,1,411"></div></div>
+    <div class="game"><h4>Chris's Zelda clone<span>a class demo, 2026</span></h4><div class="media"><video src="img/zelda-loop.mp4" poster="img/zelda-loop.jpg" muted loop autoplay playsinline></video></div>
+      <div class="meters" data-v="31,23,15,7391"></div></div>
+    <div class="game"><h4>Wonderwood University<span>in development, December 10, 2026</span></h4><div class="media"><video src="img/pls-day-clip.mp4" muted loop autoplay playsinline></video></div>
+      <div class="meters" data-v="16,30,8,13827"></div></div>
+  </div>
+  <p class="say rise" style="--d:.9s">The starter, a Zelda clone and Wonderwood keep most of their code in <span class="t">the same three folders</span>.</p>
+  <p class="sub rise" style="--d:1.1s">The bars count files in each folder and lines of JavaScript in the whole game. The two games also keep their maps in a maps/ folder.</p>
+</section>
+
+<section class="s" data-fx="origin">
+  <span class="sec">1 · One folder layout, three games</span>
+  <div class="origin">
+    <div class="left">
+      <div class="msg me fade"><span class="av me">C</span><div class="bub"><div class="when">Apr 5, 11:26pm · Chris (part of a longer prompt)</div>make a plan to build our first build. this will simply be a rip of whatever we can salvage from zelda.</div></div>
+      <div class="legend fade" style="--d:.3s"><span><i style="background:#FFF3D6; border:1px solid #E8C770"></i>same name as a file in the Zelda clone</span></div>
+      <div class="legend fade" style="--d:.3s; margin-top:-10px"><span><i style="background:#EFEAF8; border:1px solid #c9bde3"></i>new for Wonderwood</span></div>
+    </div>
+    <div>
+      <div class="fn" style="font-family:var(--mono); font-size:17px; color:var(--gray); margin-bottom:10px">The 36 JavaScript files in Wonderwood's first commit, April 15</div>
+      <div class="fgrid" id="fgrid"></div>
+    </div>
+  </div>
+  <p class="say rise" style="--d:.9s">Wonderwood started from the Zelda clone, and <span class="t">18 of the 36 files</span> in its first commit share a name with a Zelda file.</p>
+  <p class="sub rise" style="--d:1.1s">The engine, the basic systems (input, movement, animation, drawing, UI) and the simple components carried over. The other 18 files are Wonderwood's own.</p>
+  <div class="whichgame"><span class="wu">Wonderwood University</span></div>
+</section>
+
+<section class="s" data-fx="tags" data-part="2 · Loading the files and running the loop">
+  <span class="sec">2 · Loading the files and running the loop</span>
+  <div class="tags">
+    <div class="tagl" id="tagl"></div>
+    <div class="msg me fade" style="--d:.3s"><span class="av me">C</span><div class="bub"><div class="when">Apr 5, 10:52pm · Chris, in a debate with the agent about modules</div>files have classes in them. only last file has code? is this not normal?</div></div>
+  </div>
+  <p class="say rise" style="--d:.9s">index.html loads each file with its own <span class="t">script tag</span>, and main.js, which starts the game, loads last.</p>
+  <p class="sub rise" style="--d:1.1s">The other files only define classes and functions, so main.js can use them all. There are no modules (import and export) and no server, so the game opens straight from the file.</p>
+  <div class="whichgame"><span class="st">The starter engine</span></div>
+</section>
+
+<section class="s" data-fx="loop">
+  <span class="sec">2 · Loading the files and running the loop</span>
+  <div class="loopv">
+    <div class="code" id="loopcode"><span class="fn-name">gameengine.js (comments removed)</span><div><span class="k">start</span>() {</div><div>    <span class="k">const</span> gameLoop = () =&gt; {</div><div>        <span class="k">this</span>.loop();</div><div>        requestAnimFrame(gameLoop, <span class="k">this</span>.ctx.canvas);</div><div>    };</div><div>    gameLoop();</div><div>}</div><div> </div><div><span class="k">loop</span>() {</div><div data-l="1">    <span class="k">this</span>.clockTick = <span class="k">this</span>.timer.tick();</div><div data-l="2">    <span class="k">this</span>.pollGamepad();</div><div data-l="3"><div>    <span class="k">for</span> (<span class="k">const</span> system <span class="k">of</span> <span class="k">this</span>.systems) {</div><div>        system.update(<span class="k">this</span>.clockTick, <span class="k">this</span>);</div><div>    }</div></div><div data-l="4">    <span class="k">this</span>.entities = <span class="k">this</span>.entities.filter(entity =&gt; !entity.removeFromWorld);</div><div>}</div></div>
+    <div class="lsteps" id="lsteps">
+      <div class="lst" data-l="1"><i>1</i><div>Measure the seconds since the last frame<small>clockTick, at most 0.05, passed on as deltaTime</small></div></div>
+      <div class="lst" data-l="2"><i>2</i><div>Read the game controller, if one is plugged in<small>game.gamepad</small></div></div>
+      <div class="lst" data-l="3"><i>3</i><div>Run every system, in the order added<small>system.update(deltaTime, game)</small></div></div>
+      <div class="lst" data-l="4"><i>4</i><div>Remove the entities that are finished<small>removeFromWorld === true</small></div></div>
+    </div>
+  </div>
+  <p class="say rise" style="--d:.9s">About 60 times a second, the engine's <span class="t">loop</span> runs every system once, in the order they were added.</p>
+  <p class="sub rise" style="--d:1.1s">Before the systems it measures the time since the last frame and reads the controller. After them it removes any entity marked removeFromWorld.</p>
+  <div class="whichgame"><span class="st">The starter engine</span></div>
+</section>
+
+<section class="s" data-fx="sysrun">
+  <span class="sec">2 · Loading the files and running the loop</span>
+  <div class="sysrun">
+    <div class="bw"><div class="bar"><div class="dots"><i></i><i></i><i></i></div><div class="addr">index.html</div></div>
+      <div class="body"><canvas id="srcv" width="514" height="384"></canvas>
+        <div class="keys" id="srkeys"><span></span><i data-k="up">↑</i><span></span><i data-k="left">←</i><i data-k="down">↓</i><i data-k="right">→</i></div></div></div>
+    <div>
+      <div class="pipe3"><div class="sys" data-s="0">PlayerInputSystem</div><div class="arr"></div><div class="sys" data-s="1">MovementSystem</div><div class="arr"></div><div class="sys" data-s="2">RenderSystem</div></div>
+      <div class="ent" id="srent">
+        <div style="color:#9d97b3; font-size:16px; margin-bottom:6px" id="srframe">the player entity, frame 1</div>
+        <div class="row" data-r="0"><span class="nm">playerControlled</span><span>speed: 200</span></div>
+        <div class="row" data-r="1"><span class="nm">velocity</span><span id="srv"></span></div>
+        <div class="row" data-r="2"><span class="nm">position</span><span id="srp"></span></div>
+        <div class="row" data-r="3"><span class="nm">box</span><span>32 × 32, steelblue</span></div>
+        <div class="note">Shown slowly, with deltaTime 0.05 seconds in every frame.</div>
+      </div>
+    </div>
+  </div>
+  <p class="say rise" style="--d:.9s">Input sets the square's <span class="t">velocity</span>, movement changes its <span class="t">position</span>, and render draws it where it now is.</p>
+  <p class="sub rise" style="--d:1.1s">main.js adds the systems in this order, so each frame draws the square after it has moved.</p>
+  <div class="whichgame"><span class="st">The starter engine</span></div>
+</section>
+
+<section class="s" data-fx="lists">
+  <span class="sec">2 · Loading the files and running the loop</span>
+  <div class="lists">
+    <div><h4>The starter <span>3 systems</span></h4><div class="slist" data-l="PlayerInput|Movement|Render"></div></div>
+    <div><h4>The Zelda clone <span>23 systems</span></h4><div class="slist" data-l="PlayerInput|ProjectileAI|WalkingAIMovement|HoppingAIMovement|FlyingAIMovement|BurrowAIMovement|Attack|Knockback|Movement|Combat|Drop|Invincibility|Portal|RoomTransition|Pickup|PickupAnimation|Animation|SpawnEffect|DeathEffect|Expiration|Render|UI|Audio"></div></div>
+    <div><h4>Wonderwood <span>25 systems</span></h4><div class="slist" data-l="Clock|Season|Course|Pilot|PlayerInput|NPC|TaskInteraction|Job|StudyGroup|Post|NPCDialogue|Movement|Critter|Camera|Animation|Render|ProjectUI|UI|Registration|Shop|Calendar|Scene|Sleep|Music|DevPanel"></div></div>
+  </div>
+  <p class="say rise" style="--d:.9s">However many systems a game has, they run as <span class="t">one list</span>, top to bottom, every frame.</p>
+  <p class="sub rise" style="--d:1.1s">Each list is in the order main.js adds the systems, and in all three games input runs before movement. Wonderwood's systems/ folder has 30 files because five are helpers that other systems call.</p>
+</section>
+
+<section class="s" data-fx="assemble" data-part="3 · Entities built from components">
+  <span class="sec">3 · Entities built from components</span>
+  <div class="build">
+    <div class="code fade"><span class="fn-name">entities/player.js</span><span class="k">function</span> createPlayer(game, x, y) {
+    <span class="k">const</span> entity = {
+        removeFromWorld: <span class="k">false</span>,
+        position: <span class="k">new</span> Position(x, y),
+        velocity: <span class="k">new</span> Velocity(<span class="n">0</span>, <span class="n">0</span>),
+        playerControlled: <span class="k">new</span> PlayerControlled(<span class="n">200</span>),
+        box: <span class="k">new</span> Box(<span class="n">32</span>, <span class="n">32</span>, <span class="str">"steelblue"</span>)
+    };
+    <span class="k">return</span> game.addEntity(entity);
+}</div>
+    <div class="asm" id="asm">
+      <div class="box"><b>entity = { }</b></div>
+      <div class="comp" data-i="0">position: Position<small>x: 496, y: 368 (pixels)</small></div>
+      <div class="comp" data-i="1">velocity: Velocity<small>dx: 0, dy: 0 (pixels per second)</small></div>
+      <div class="comp" data-i="2">playerControlled: PlayerControlled<small>speed: 200</small></div>
+      <div class="comp" data-i="3">box: Box<small>width: 32, height: 32, color: "steelblue"</small></div>
+    </div>
+  </div>
+  <p class="say rise" style="--d:.9s">An <span class="t">entity</span> is a plain object, and its properties are <span class="t">components</span> that hold only data.</p>
+  <p class="sub rise" style="--d:1.1s">createPlayer builds the square from four components, plus the removeFromWorld flag the engine checks. What the square does comes from the systems that read these components.</p>
+  <div class="whichgame"><span class="st">The starter engine</span></div>
+</section>
+
+<section class="s" data-fx="ball">
+  <span class="sec">3 · Entities built from components</span>
+  <div class="ball">
+    <div class="bsteps" id="bsteps">
+      <div class="bst" data-n="1"><i>1</i><div>A component that holds the pull<code>components/gravity.js</code></div></div>
+      <div class="bst" data-n="2"><i>2</i><div>A system that speeds up whatever has gravity<code>systems/gravity.js</code></div></div>
+      <div class="bst" data-n="3"><i>3</i><div>A factory, a function that builds the ball<code>entities/ball.js</code></div></div>
+      <div class="bst" data-n="4"><i>4</i><div>A script tag for each new file<code>index.html</code></div></div>
+      <div class="bst" data-n="5"><i>5</i><div>The new system before movement, so the speed changes first<code>main.js</code></div></div>
+    </div>
+    <div class="code" id="bcode"></div>
+    <div class="bw"><div class="bar"><div class="dots"><i></i><i></i><i></i></div><div class="addr">index.html</div></div>
+      <div class="body"><canvas id="bcv" width="440" height="330"></canvas></div></div>
+  </div>
+  <p class="say rise" style="--d:.9s">A falling ball takes one new component, one new system and one new entity, and <span class="t">no change to gameengine.js</span>.</p>
+  <p class="sub rise" style="--d:1.1s">The steps are from the starter's README. The ball has no drawing code of its own, since RenderSystem draws every entity that has a box.</p>
+  <div class="whichgame"><span class="st">The starter engine</span></div>
+</section>
+
+<section class="s" data-fx="crows">
+  <span class="sec">3 · Entities built from components</span>
+  <div class="crows">
+    <div class="bw"><div class="bar"><div class="dots"><i></i><i></i><i></i></div><div class="addr">wonderwood-university</div></div>
+      <div class="body"><canvas id="crcv" class="px" width="600" height="394"></canvas></div></div>
+    <div>
+      <div class="commit" style="margin-bottom:14px"><span class="h">46097c0</span> · Nov 15 · Ambient life step 1: the critters' state machine and spawning</div>
+      <div class="cfiles" id="cfiles"></div>
+    </div>
+  </div>
+  <p class="say rise" style="--d:.9s">Wonderwood added its crows and gulls in <span class="t">much the same way as the ball</span>.</p>
+  <p class="sub rise" style="--d:1.1s">One commit added a component, a system and a line in main.js. Unlike the ball, the birds also needed new drawing code (51 lines in render.js).</p>
+  <div class="whichgame"><span class="wu">Wonderwood University</span></div>
+</section>
+
+<section class="s" data-fx="pair">
+  <span class="sec">3 · Entities built from components</span>
+  <div class="pair">
+    <canvas id="pcv0" class="px" width="150" height="200"></canvas>
+    <div class="pcol" id="pcol0"><h4>createStudent<span>the player</span></h4></div>
+    <div class="eq" id="peq"></div>
+    <div class="pcol" id="pcol1"><h4>createAcademic<span>every NPC</span></h4></div>
+    <canvas id="pcv1" class="px" width="150" height="200"></canvas>
+  </div>
+  <p class="say rise" style="--d:.9s">In Wonderwood, the player and the NPCs share <span class="t">nine of their eleven components</span>.</p>
+  <p class="sub rise" style="--d:1.1s">NPC means non-player character. Both factories are in entities/student.js. PlayerInputSystem sets the velocity of the entity with playercontrolled, and NPCSystem sets it for each entity with npc. Only the player has settings (the alarm), and only an NPC has npcState (what they are doing).</p>
+  <div class="whichgame"><span class="wu">Wonderwood University</span></div>
+</section>
+
+<section class="s" data-fx="where" data-part="4 · One file for each class or factory">
+  <span class="sec">4 · One file for each class or factory</span>
+  <div class="where">
+    <div class="tree fade" id="wtree">
+      <div class="d">components/</div><div class="in">box.js</div><div class="in nw">gravity.js</div><div class="in">playercontrolled.js</div><div class="in">position.js</div><div class="in">velocity.js</div>
+      <div class="d">entities/</div><div class="in nw">ball.js</div><div class="in">player.js</div>
+      <div class="d">systems/</div><div class="in nw">gravity.js</div><div class="in">movement.js</div><div class="in">playerinput.js</div><div class="in">render.js</div>
+      <div>gameengine.js</div><div>index.html</div><div>main.js</div><div>…</div>
+    </div>
+    <div class="ask"><div class="q" id="wq"></div><div class="a file f-js" id="wa"><i>JS</i><span></span></div></div>
+  </div>
+  <p class="say rise" style="--d:.9s">When each class or factory has <span class="t">its own file</span>, the folder and file name usually say what code is in it.</p>
+  <p class="sub rise" style="--d:1.1s">This helps you and the agent. An agent starts each session without having seen your code, and a name like systems/movement.js takes them to the right file.</p>
+  <div class="whichgame"><span class="st">The starter engine</span></div>
+</section>
+
+<section class="s" data-fx="readmd" data-part="5 · CLAUDE.md, the rules every session reads">
+  <span class="sec">5 · CLAUDE.md, the rules every session reads</span>
+  <div class="cmd">
+    <div class="doc fade"><div class="fn">CLAUDE.md · Wonderwood · 37 lines</div>
+      <div class="h1"># Professor Life Sim — Session Context</div>
+      <div class="h2" data-h="read">## On every session start, read these in order:</div>
+      <div class="rl">1. DEVLOG.md — top entry only</div><div class="rl">2. DEVPLAN.md — the current [ ACTIVE ] stage</div>
+      <div class="h2">## Document map</div><div class="rl">(where the game design document and seven other documents are)</div>
+      <div class="h2" data-h="rules">## Stack constraints (never violate)</div>
+      <div class="rl">- Vanilla JS only — no modules, no build step, no frameworks</div>
+      <div class="rl">- Opens from file:// directly — no server required</div>
+      <div class="rl">- One class per file, loaded via script tags in index.html</div>
+      <div class="h2" data-h="rules">## Coding style rules</div>
+      <div class="h2">## Collaboration notes</div><div class="rl">(left out here)</div>
+    </div>
+    <div class="term" id="mdterm"></div>
+  </div>
+  <p class="say rise" style="--d:.9s">Claude Code reads <span class="t">CLAUDE.md</span> at the start of every session, so you write each rule there once.</p>
+  <p class="sub rise" style="--d:1.1s">Wonderwood's working name was Professor Life Sim. Its CLAUDE.md first tells the agent what to read next, then gives the rules.</p>
+  <div class="whichgame"><span class="wu">Wonderwood University</span></div>
+</section>
+
+<section class="s" data-fx="rulesB">
+  <span class="sec">5 · CLAUDE.md, the rules every session reads</span>
+  <div class="rules">
+    <div class="tl">
+      <div class="msg me"><span class="av me">C</span><div class="bub"><div class="when">Apr 22, 7:23pm · Chris (part of a longer prompt)</div>i want you to do an audit on the codebase. what we are looking for is duplicated efforts or questionable engineering.</div></div>
+      <div class="msg me"><span class="av me">C</span><div class="bub"><div class="when">Apr 22, 7:42pm · Chris</div>from this audit do you have any style suggestions for coding that might avoid some future versions of these problems?</div></div>
+      <div class="msg me"><span class="av me">C</span><div class="bub"><div class="when">Apr 22, 7:45pm · Chris</div>can you update the project instruction to have these rules loaded on each new context?</div></div>
+    </div>
+    <div class="arrbig"></div>
+    <div class="doc"><div class="fn">CLAUDE.md · ## Coding style rules (first words of each)</div>
+      <div class="rl"><b>Constants in util.js/params from the start</b></div>
+      <div class="rl"><b>If a method doesn't use this, it's a function</b></div>
+      <div class="rl"><b>Copy-paste is the extraction moment</b></div>
+      <div class="rl"><b>State has one owner</b></div>
+      <div class="rl"><b>Cache stable lookups on game</b></div>
+      <div class="rl"><b>One mechanism per guard condition</b></div>
+      <div class="rl"><b>A fact that must survive a reload lives in the state</b><em>DEC 8</em></div>
+    </div>
+  </div>
+  <p class="say rise" style="--d:.9s">Wonderwood's coding rules came from <span class="t">a code audit</span>, and Chris had them added to CLAUDE.md.</p>
+  <p class="sub rise" style="--d:1.1s">He asked for the rules to load in every session. The six rules from April 22 were committed with other spring work on October 27, and a seventh was added on December 8.</p>
+  <div class="whichgame"><span class="wu">Wonderwood University</span></div>
+</section>
+
+<section class="s" data-fx="newgame">
+  <span class="sec">5 · CLAUDE.md, the rules every session reads</span>
+  <div class="ng">
+    <div class="term" id="ngterm"><div class="top">Claude Code, starting Magic Village Builder (Chris's answers left out)</div><div><span class="rd">&gt;</span> claude please run /new-game</div>
+      <div class="q">1. What is the game, in a sentence or two?</div>
+      <div class="q">2. What does the player do? What are the controls, and how do you win or lose?</div>
+      <div class="q">3. What's the first thing you want to see working on the screen?</div>
+      <div class="q">4. Are you working alone or in a team?</div>
+      <div class="q">5. Is there anything you already know you want or don't want?</div>
+      <div class="q">Is that right? Or should anything change?</div><div class="a">yes this is correct please log these choices</div>
+      <div class="ok" style="margin-top:8px">Created 3 files: CLAUDE.md +48 · DEVPLAN.md +31 · DEVLOG.md +3, and committed them</div></div>
+    <div class="doc fade" style="--d:.3s"><div class="fn">CLAUDE.md, as /new-game writes it (outline, shortened)</div>
+      <div class="h2"># &lt;Game title&gt;</div>
+      <div class="h2">## Read first, every session</div><div class="rl">DEVLOG.md, the top entry · DEVPLAN.md, the [ ACTIVE ] milestone</div>
+      <div class="h2">## The game</div><div class="rl">two to four sentences from your answers</div>
+      <div class="h2">## Engine</div><div class="rl">entities are plain objects whose properties are components …</div>
+      <div class="h2">## Run it</div><div class="rl">open index.html in a browser, keep the console open</div>
+      <div class="h2">## Rules</div><div class="rl lit">Plain JavaScript in the browser: no build step, no npm packages, no frameworks, no modules. Each new .js file gets its own &lt;script&gt; tag in index.html, before main.js.</div><div class="rl">… and any rule you gave in the conversation</div>
+    </div>
+  </div>
+  <p class="say rise" style="--d:.9s">In the starter, the <span class="t">/new-game</span> command asks five questions and then writes your CLAUDE.md.</p>
+  <p class="sub rise" style="--d:1.1s">Chris wrote the command and put it in the starter's .claude/skills/, and you can write your own the same way. It asks one question at a time and writes nothing until you agree with its summary. Its first rule is close to Wonderwood's.</p>
+  <div class="whichgame"><span class="mv">Magic Village Builder</span></div>
+</section>
+
+<section class="s" data-part="6 · Clone and /new-game">
+  <span class="sec">6 · Clone and /new-game</span>
+  <div class="talk">
+    <figure class="shot fade"><img src="img/demo-newgame-answer.jpg" alt="Claude Code in the demo: Chris's spoken answer to the second question, a paragraph about placing plots and scripted scenario goals, then Claude's short restatement and the third question">
+      <figcaption>Chris's spoken answer to the second question</figcaption></figure>
+    <div class="steps">
+      <div class="stp" data-b="1"><i>1</i><div>Clone the ECS engine (or the object-oriented one) and open index.html.<span class="q">github.com/algorithm0r/Entity-Component-System-Game-Engine</span></div></div>
+      <div class="stp" data-b="2"><i>2</i><div>Start Claude Code in that folder and type /new-game. Claude Code may suggest it for you.</div></div>
+      <div class="stp" data-b="3"><i>3</i><div>Answer its questions in as much detail as you like. Chris spoke his answers.</div></div>
+      <div class="stp" data-b="4"><i>4</i><div>Say yes to its summary. Then read CLAUDE.md, DEVPLAN.md and DEVLOG.md, and fix anything that does not match your game.</div></div>
+      <div class="stp" data-b="5"><i>5</i><div>End with /log-session, which also comes with the starter. It writes a DEVLOG entry and commits.</div></div>
+    </div>
+  </div>
+  <p class="say rise" style="--d:.9s">Set up <span class="t">your skeleton</span>, and read the three files /new-game writes before you build anything.</p>
+  <div class="whichgame"><span class="mv">Magic Village Builder</span></div>
+</section>
+
+<section class="s" data-fx="gap">
+  <span class="sec">6 · Clone and /new-game</span>
+  <div class="gap">
+    <figure class="shot fade"><img src="img/demo-newgame-summary.jpg" alt="Claude Code in the demo: Claude's summary of Magic Village Builder and four milestones, ending: The magical roles for each building go in the backlog until we design them. Is that right?">
+      <figcaption>The agent's summary, after Chris answered no to the fifth question</figcaption></figure>
+    <div class="open" id="gapopen">
+      <h4>Still undecided</h4>
+      <div class="go2">What magical role does each building have?</div>
+      <div class="go2">Which services are there, and what does each one give a building?</div>
+      <div class="go2">What happens to a building when services stop reaching it?</div>
+      <div class="go2">What is the story, and what goal does each later map have?</div>
+      <div class="go2">What does the game look like?</div>
+    </div>
+  </div>
+  <p class="say rise" style="--d:.9s">Even long, detailed answers leave <span class="t">much of the game undecided</span>.</p>
+  <p class="sub rise" style="--d:1.1s">Chris answered no to the fifth question, about what he already wants or doesn't want, such as an art style. That question leads into the game design document, the next video.</p>
+  <div class="whichgame"><span class="mv">Magic Village Builder</span></div>
+</section>
+
+<section class="s dark">
+  <span class="sec">6 · Clone and /new-game</span>
+  <div class="mosaic">
+    <img class="pop" style="--d:0.00s" src="img/games/2026-dimension-shift.jpg" alt="Dimension Shift (2026)">
+    <img class="pop" style="--d:0.06s" src="img/games/2025-cursed-revolver.jpg" alt="Cursed Revolver (2025)">
+    <img class="pop" style="--d:0.12s" src="img/games/2025-grandmas-vs-unhappiness.jpg" alt="Grandmas vs Unhappiness (2025)">
+    <img class="pop" style="--d:0.18s" src="img/games/2024-delve.jpg" alt="Delve: The Legendary Amazifacts (2024)">
+    <img class="pop" style="--d:0.24s" src="img/games/2024-dissonant-world.jpg" alt="Dissonant World (2024)">
+    <img class="pop" style="--d:0.30s" src="img/games/2023-xelda.jpg" alt="Xelda: A Tale of Evil Bunnies (2023)">
+    <img class="pop" style="--d:0.36s" src="img/games/2023-pangolin-knight.jpg" alt="Pangolin Knight (2023)">
+    <img class="pop" style="--d:0.42s" src="img/games/2023-spacecraft.jpg" alt="SpaceCraft (2023)">
+    <img class="pop" style="--d:0.48s" src="img/games/2023-fluid.jpg" alt="Fluid (2023)">
+    <img class="pop" style="--d:0.54s" src="img/games/2022-shepherd.jpg" alt="Shepherd (2022)">
+    <img class="pop" style="--d:0.60s" src="img/games/2021-bullet-hell.jpg" alt="Galaga-like Bullet Hell (2021)">
+    <img class="pop" style="--d:0.66s" src="img/games/2021-fusillade.jpg" alt="Fusillade (2021)">
+  </div>
+  <p class="cap fade" style="--d:.8s">Web games by Chris's students, 2021 to 2026</p>
+  <p class="say rise" style="--d:1.1s">Before the next video, set up <span class="t">your own skeleton</span> with /new-game.</p>
+  <p class="sub rise" style="--d:1.3s">Next video: the game design document.</p>
+</section>
+
+</div>
+
+<div class="deck-bar"><i id="barfill"></i></div>
+<div class="ui"><span class="num" id="num"></span><button id="btoc" title="All slides (T)">☰</button><button id="bprev" title="Back">‹</button><button id="bnext" title="Next">›</button></div>
+<nav class="toc" id="toc" hidden><ol id="toclist"></ol></nav>
+<div class="turn"><b>Turn your phone sideways.</b>The slides are 16:9 and need the width.<button id="turnok">Show them anyway</button></div>
+
+<script>
+(function(){
+const deck = document.getElementById('deck');
+const slides = [...deck.querySelectorAll('.s')];
+let at = 0, build = 0, cur = null;
+
+function fit(){
+  const k = Math.min(innerWidth / 1600, innerHeight / 900);
+  deck.style.transform = 'scale(' + k + ') translate(-50%,-50%)';
+  deck.style.transformOrigin = '0 0';
+}
+addEventListener('resize', fit); fit();
+
+/* ---------- Shared art ---------- */
+const IMG = {};
+function img(src){ if (!IMG[src]) { const i = new Image(); i.src = src; IMG[src] = i; } return IMG[src]; }
+const SP = n => img('img/sprites/' + n + '.png');
+const GRASS = SP('tiles_grass_variants');
+function Clock(){ const ids = []; return { at(ms, f){ ids.push(setTimeout(f, ms)); }, clear(){ ids.forEach(clearTimeout); ids.length = 0; } }; }
+function grass(ctx, W, H, T){
+  for (let gy = 0; gy < H; gy += T) for (let gx = 0; gx < W; gx += T) {
+    const v = ((gx * 7 + gy * 13) / T) % 4 | 0;
+    if (GRASS.complete) ctx.drawImage(GRASS, v * 32, 0, 32, 32, gx, gy, T, T); else { ctx.fillStyle = '#3b5a2e'; ctx.fillRect(gx, gy, T, T); }
+  }
+}
+/* A loop driven by requestAnimationFrame, with stop(). */
+function Loop(step){ let raf = 0, last = 0, on = false;
+  function f(t){ const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; step(dt, t); if (on) raf = requestAnimationFrame(f); }
+  return { start(){ on = true; last = performance.now(); raf = requestAnimationFrame(f); }, stop(){ on = false; cancelAnimationFrame(raf); } };
+}
+/* Draw one character frame from a 72 px sheet, feet at (x, y). */
+function drawChar(ctx, sheet, col, row, x, y, S){ if (SP(sheet).complete) ctx.drawImage(SP(sheet), col * 72, row * 72, 72, 72, x - 36 * S, y - 66 * S, 72 * S, 72 * S); }
+
+/* The starter's 1024 x 768 canvas, drawn into a smaller one: white, then each box. */
+function starterDraw(ctx, W, H, ents){
+  const k = Math.min(W / 1024, H / 768), ox = (W - 1024 * k) / 2, oy = (H - 768 * k) / 2;
+  ctx.fillStyle = '#1d1b26'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#fff'; ctx.fillRect(ox, oy, 1024 * k, 768 * k);
+  ents.forEach(e => { ctx.fillStyle = e.c; ctx.fillRect(ox + e.x * k, oy + e.y * k, e.w * k, e.h * k); });
+}
+/* Arrow keys held in turn, as a player might: right, down, left, up. */
+const KEYSEQ = [['right', 1.3, 1, 0], ['down', .9, 0, 1], ['left', 1.3, -1, 0], ['up', .9, 0, -1], [null, .6, 0, 0]];
+function keyWalker(){
+  let i = 0, t = 0; const p = { x: 496, y: 368 };
+  return { p, step(dt){ t += dt; if (t > KEYSEQ[i][1]) { t = 0; i = (i + 1) % KEYSEQ.length; } const [, , dx, dy] = KEYSEQ[i]; p.x += dx * 200 * dt; p.y += dy * 200 * dt; return KEYSEQ[i][0]; } };
+}
+function showKey(box, k){ box.querySelectorAll('i').forEach(e => e.classList.toggle('on', e.dataset.k === k)); }
+
+/* ---------- Per-slide effects ---------- */
+const FX = {
+  starter(s){
+    const cv = s.querySelector('#stcv'), ctx = cv.getContext('2d'), keys = s.querySelector('#stkeys'), w = keyWalker();
+    const L = Loop(dt => { showKey(keys, w.step(dt)); starterDraw(ctx, cv.width, cv.height, [{ x: w.p.x, y: w.p.y, w: 32, h: 32, c: 'steelblue' }]); });
+    L.start(); return { stop(){ L.stop(); } };
+  },
+  three(s){
+    const cv = s.querySelector('#thcv'), ctx = cv.getContext('2d'), w = keyWalker();
+    const MAX = [31, 31, 31, 14000], LAB = ['files in components/', 'files in systems/', 'files in entities/', 'lines of JavaScript'];
+    s.querySelectorAll('.meters').forEach(m => {
+      const v = m.dataset.v.split(',').map(Number);
+      m.innerHTML = v.map((n, i) => `<div class="mt${i === 3 ? ' ln' : ''}"><span>${LAB[i]}</span><span class="tr"><i data-w="${n / MAX[i] * 100}"></i></span><b>${n.toLocaleString('en-US')}</b></div>`).join('');
+    });
+    requestAnimationFrame(() => requestAnimationFrame(() => s.querySelectorAll('.mt i').forEach((e, j) => { e.style.transitionDelay = (0.3 + (j % 4) * .15) + 's'; e.style.width = e.dataset.w + '%'; })));
+    s.querySelectorAll('video').forEach(v => { v.currentTime = 0; v.play().catch(() => {}); });
+    const L = Loop(dt => { w.step(dt); starterDraw(ctx, cv.width, cv.height, [{ x: w.p.x, y: w.p.y, w: 32, h: 32, c: 'steelblue' }]); });
+    L.start(); return { stop(){ L.stop(); } };
+  },
+  origin(s){
+    const g = s.querySelector('#fgrid'), c = Clock();
+    const F = [['z','assetmanager.js'],['z','gameengine.js'],['z','main.js'],['z','timer.js'],['z','util.js'],
+      ['z','components/animator.js'],['z','components/collider.js'],['z','components/facing.js'],['z','components/playercontrolled.js'],['z','components/position.js'],['z','components/sprite.js'],['z','components/text.js'],['z','components/velocity.js'],
+      ['z','systems/animation.js'],['z','systems/movement.js'],['z','systems/playerinput.js'],['z','systems/render.js'],['z','systems/ui.js'],
+      ['w','components/agent.js'],['w','components/npc.js'],['w','components/project.js'],['w','components/schedule.js'],['w','components/skills.js'],['w','components/task.js'],
+      ['w','entities/courses.js'],['w','entities/projects.js'],['w','entities/student.js'],['w','maps/campus.js'],
+      ['w','systems/camera.js'],['w','systems/clock.js'],['w','systems/npc.js'],['w','systems/projectui.js'],['w','systems/registration.js'],['w','systems/schedule.js'],['w','systems/sleep.js'],['w','systems/taskinteraction.js']];
+    const B = [['top level', ''], ['entities/', 'entities/'], ['maps/', 'maps/'], ['components/', 'components/'], ['systems/', 'systems/']];
+    const inB = (n, pre) => pre ? n.startsWith(pre) : !n.includes('/');
+    const blk = ([h, pre]) => `<div class="fblk"><h5>${h}</h5>` + F.filter(([k, n]) => inB(n, pre)).map(([k, n]) => `<span class="${k}" data-i="${F.findIndex(f => f[1] === n)}">${pre ? n.slice(pre.length) : n}</span>`).join('') + '</div>';
+    g.innerHTML = `<div class="fcol">${blk(B[0])}${blk(B[1])}${blk(B[2])}</div><div class="fcol">${blk(B[3])}</div><div class="fcol">${blk(B[4])}</div>`;
+    const sp = [...g.querySelectorAll('span')].sort((a, b) => a.dataset.i - b.dataset.i);
+    sp.forEach((e, i) => c.at(i < 18 ? 500 + i * 110 : 2900 + (i - 18) * 90, () => e.classList.add('in')));
+    return { stop(){ c.clear(); } };
+  },
+  loop(s){
+    const c = Clock(), lines = [...s.querySelectorAll('#loopcode [data-l]')], st = [...s.querySelectorAll('.lst')];
+    function light(n){ lines.forEach(e => e.classList.toggle('hl', +e.dataset.l === n)); st.forEach(e => e.classList.toggle('go', +e.dataset.l === n)); }
+    function run(){ c.clear(); [1, 2, 3, 4].forEach((n, i) => c.at(700 + i * 1500, () => light(n))); c.at(700 + 4 * 1500, () => light(0)); c.at(700 + 4 * 1500 + 900, run); }
+    run(); return { stop(){ c.clear(); } };
+  },
+  sysrun(s){
+    const cv = s.querySelector('#srcv'), ctx = cv.getContext('2d'), keys = s.querySelector('#srkeys');
+    const sys = [...s.querySelectorAll('.sys')], rows = [...s.querySelectorAll('#srent .row')];
+    const V = s.querySelector('#srv'), P = s.querySelector('#srp'), FR = s.querySelector('#srframe');
+    const DT = .05, seq = ['right', 'right', 'right', 'down', 'down', null];
+    let e, drawn, f, k, c = Clock();
+    const fmt = n => (Math.round(n * 10) / 10).toFixed(1);
+    function paint(){ V.textContent = 'dx: ' + e.dx + ', dy: ' + e.dy; P.textContent = 'x: ' + fmt(e.x) + ', y: ' + fmt(e.y);
+      starterDraw(ctx, cv.width, cv.height, [{ x: drawn.x, y: drawn.y, w: 32, h: 32, c: 'steelblue' }]); }
+    function frame(){
+      FR.textContent = 'the player entity, frame ' + (f + 1); const key = seq[f % seq.length];
+      c.at(0, () => { sys.forEach((x, i) => x.classList.toggle('go', i === 0)); showKey(keys, key); rows.forEach((r, i) => r.classList.toggle('go', i === 1));
+        e.dx = key === 'right' ? 200 : key === 'left' ? -200 : 0; e.dy = key === 'down' ? 200 : key === 'up' ? -200 : 0; paint(); });
+      c.at(900, () => { sys.forEach((x, i) => x.classList.toggle('go', i === 1)); rows.forEach((r, i) => r.classList.toggle('go', i === 2)); e.x += e.dx * DT; e.y += e.dy * DT; paint(); });
+      c.at(1800, () => { sys.forEach((x, i) => x.classList.toggle('go', i === 2)); rows.forEach((r, i) => r.classList.toggle('go', i === 2 || i === 3)); drawn = { x: e.x, y: e.y }; paint(); });
+      c.at(2700, () => { f++; if (f >= seq.length) reset(); frame(); });
+    }
+    function reset(){ e = { x: 496, y: 368, dx: 0, dy: 0 }; drawn = { x: 496, y: 368 }; f = 0; }
+    reset(); paint(); frame();
+    return { stop(){ c.clear(); } };
+  },
+  lists(s){
+    const ls = [...s.querySelectorAll('.slist')], c = Clock();
+    ls.forEach(l => { l.innerHTML = l.dataset.l.split('|').map((n, i) => `<div class="${/^(PlayerInput|Movement|Render)$/.test(n) ? 'key' : ''}"><b>${i + 1}</b>${n}System</div>`).join(''); });
+    function run(){
+      c.clear(); const rows = ls.map(l => [...l.children]); let t = 0;
+      for (let i = 0; i < 23; i++) { const n = i; c.at(600 + n * 260, () => rows.forEach(r => r.forEach((d, j) => d.classList.toggle('go', j === n)))); }
+      c.at(600 + 23 * 260 + 400, () => rows.forEach(r => r.forEach(d => d.classList.remove('go'))));
+      c.at(600 + 23 * 260 + 1400, run);
+    }
+    run(); return { stop(){ c.clear(); } };
+  },
+  tags(s){
+    const box = s.querySelector('#tagl'), c = Clock();
+    const T = [['cm', '&lt;!-- Engine --&gt;', ''], ['', 'assetmanager.js', 'defines AssetManager'], ['', 'timer.js', 'defines Timer'], ['', 'gameengine.js', 'defines GameEngine'], ['', 'util.js', 'defines helpers and params'],
+      ['cm', '&lt;!-- Components --&gt;', ''], ['', 'components/position.js', 'defines Position'], ['', 'components/velocity.js', 'defines Velocity'], ['', 'components/playercontrolled.js', 'defines PlayerControlled'], ['', 'components/box.js', 'defines Box'],
+      ['cm', '&lt;!-- Systems --&gt;', ''], ['', 'systems/playerinput.js', 'defines PlayerInputSystem'], ['', 'systems/movement.js', 'defines MovementSystem'], ['', 'systems/render.js', 'defines RenderSystem'],
+      ['cm', '&lt;!-- Entities --&gt;', ''], ['', 'entities/player.js', 'defines createPlayer'],
+      ['cm', '&lt;!-- Start the game (always last) --&gt;', ''], ['rn', 'main.js', 'adds the systems, creates the player, starts the loop']];
+    box.innerHTML = '<span class="fn-name" style="display:block; font-size:15px; color:#9d97b3; margin-bottom:6px">index.html, in the order the browser loads it</span>' +
+      T.map(([k, f, d]) => k === 'cm' ? `<div><span class="cm">${f}</span><span></span></div>` : `<div><span>&lt;script src="<span class="str">./${f}</span>"&gt;&lt;/script&gt;</span><span class="${k === 'rn' ? 'rn' : 'df'}">${d}</span></div>`).join('');
+    const rows = [...box.querySelectorAll('div')];
+    function run(){
+      c.clear(); rows.forEach(r => r.classList.remove('on', 'go'));
+      rows.forEach((r, i) => c.at(400 + i * 260, () => { rows.forEach(x => x.classList.remove('go')); r.classList.add('on', 'go'); }));
+      c.at(400 + rows.length * 260 + 5000, run);
+    }
+    run(); return { stop(){ c.clear(); } };
+  },
+  assemble(s){
+    const c = Clock(), cs = [...s.querySelectorAll('.comp')];
+    function run(){
+      c.clear();
+      cs.forEach((e, i) => { e.style.transition = 'none'; e.style.left = (i % 2 ? 210 : 0) + 'px'; e.style.top = (i < 2 ? -20 : 380) + (i % 2 ? 20 : 0) + 'px'; e.style.opacity = 0; });
+      void s.offsetWidth;
+      cs.forEach((e, i) => { e.style.transition = ''; c.at(200, () => e.style.opacity = 1); c.at(900 + i * 700, () => { e.style.left = '170px'; e.style.top = (64 + i * 78) + 'px'; }); });
+      c.at(900 + 4 * 700 + 7000, run);
+    }
+    run(); return { stop(){ c.clear(); } };
+  },
+  ball(s){
+    const code = s.querySelector('#bcode'), steps = [...s.querySelectorAll('.bst')], cv = s.querySelector('#bcv'), ctx = cv.getContext('2d');
+    const K = t => `<span class="k">${t}</span>`, N = t => `<span class="n">${t}</span>`, S = t => `<span class="str">${t}</span>`, C = t => `<span class="c">${t}</span>`;
+    const CODE = [
+      `<span class="fn-name">main.js, before the ball is added</span>gameEngine.addSystem(${K('new')} PlayerInputSystem());\ngameEngine.addSystem(${K('new')} MovementSystem());\ngameEngine.addSystem(${K('new')} RenderSystem());\n\ncreatePlayer(gameEngine, ${N(496)}, ${N(368)});`,
+      `<span class="fn-name">components/gravity.js</span>${K('class')} Gravity {\n    constructor(strength = ${N(600)}) {\n        ${K('this')}.strength = strength;\n        ${C('// pixels per second, per second')}\n    }\n}`,
+      `<span class="fn-name">systems/gravity.js</span>${K('class')} GravitySystem {\n  update(deltaTime, game) {\n    ${K('for')} (${K('const')} entity ${K('of')} game.entities) {\n      ${K('if')} (entity.gravity &amp;&amp; entity.velocity) {\n        entity.velocity.dy +=\n          entity.gravity.strength * deltaTime;\n      }\n    }\n  }\n}`,
+      `<span class="fn-name">entities/ball.js</span>${K('function')} createBall(game, x, y) {\n  ${K('return')} game.addEntity({\n    removeFromWorld: ${K('false')},\n    position: ${K('new')} Position(x, y),\n    velocity: ${K('new')} Velocity(${N(0)}, ${N(0)}),\n    gravity: ${K('new')} Gravity(),\n    box: ${K('new')} Box(${N(16)}, ${N(16)}, ${S('"tomato"')})\n  });\n}`,
+      `<span class="fn-name">index.html, the three new script tags</span>${C('&lt;!-- Components --&gt;')}\n&lt;script src=${S('"./components/gravity.js"')}&gt;&lt;/script&gt;\n${C('&lt;!-- Systems --&gt;')}\n&lt;script src=${S('"./systems/gravity.js"')}&gt;&lt;/script&gt;\n${C('&lt;!-- Entities --&gt;')}\n&lt;script src=${S('"./entities/ball.js"')}&gt;&lt;/script&gt;`,
+      `<span class="fn-name">main.js, with GravitySystem and createBall added</span>gameEngine.addSystem(${K('new')} PlayerInputSystem());\n<span class="hl">gameEngine.addSystem(${K('new')} GravitySystem());</span>\ngameEngine.addSystem(${K('new')} MovementSystem());\ngameEngine.addSystem(${K('new')} RenderSystem());\n\ncreatePlayer(gameEngine, ${N(496)}, ${N(368)});\n<span class="hl">createBall(gameEngine, ${N(100)}, ${N(0)});</span>`
+    ];
+    let n = 0, by = 0, bv = 0;
+    const L = Loop(dt => {
+      const ents = [{ x: 496, y: 368, w: 32, h: 32, c: 'steelblue' }];
+      if (n >= 5) { bv += 600 * dt; by += bv * dt; if (by > 800) { by = 0; bv = 0; } ents.push({ x: 100, y: by, w: 16, h: 16, c: 'tomato' }); }
+      starterDraw(ctx, cv.width, cv.height, ents);
+    });
+    L.start();
+    return { build(b){ n = b; code.innerHTML = CODE[b]; steps.forEach(e => e.classList.toggle("go", +e.dataset.n === b)); if (b < 5) { by = 0; bv = 0; } }, stop(){ L.stop(); } };
+  },
+  pair(s){
+    const c = Clock();
+    const A = [['position'], ['velocity'], ['facing'], ['collider'], ['playercontrolled', 'npc'], ['settings', 'npcState'], ['agent'], ['skills'], ['runs'], ['sprite', 'sprite', 'from attachSheet'], ['animator', 'animator', 'from attachSheet']];
+    const c0 = s.querySelector('#pcol0'), c1 = s.querySelector('#pcol1'), eq = s.querySelector('#peq');
+    c0.querySelectorAll('.pc').forEach(e => e.remove()); c1.querySelectorAll('.pc').forEach(e => e.remove()); eq.innerHTML = '';
+    A.forEach(([a, b, note], i) => {
+      const d = b !== undefined && b !== a, nt = note ? ` <small>${note}</small>` : '';
+      c0.insertAdjacentHTML('beforeend', `<div class="pc${d ? ' diff' : ''}">${a}${nt}</div>`);
+      c1.insertAdjacentHTML('beforeend', `<div class="pc${d ? ' diff' : ''}">${b || a}${nt}</div>`);
+      eq.insertAdjacentHTML('beforeend', `<span class="${d ? 'x' : ''}">${d ? '≠' : '='}</span>`);
+    });
+    const p0 = [...c0.querySelectorAll('.pc')], p1 = [...c1.querySelectorAll('.pc')], es = [...eq.children];
+    A.forEach((x, i) => c.at(500 + i * 260, () => { p0[i].classList.add('in'); p1[i].classList.add('in'); es[i].classList.add('in'); }));
+    const cv0 = s.querySelector('#pcv0').getContext('2d'), cv1 = s.querySelector('#pcv1').getContext('2d');
+    let fr = 0, ft = 0;
+    const L = Loop(dt => { ft += dt; if (ft > .12) { ft = 0; fr = (fr + 1) % 6; }
+      [[cv0, 'alex_chen_walk'], [cv1, 'jordan_walk']].forEach(([x, sh]) => { x.clearRect(0, 0, 150, 200); x.imageSmoothingEnabled = false; drawChar(x, sh, fr, 0, 75, 190, 2); }); });
+    L.start(); return { stop(){ c.clear(); L.stop(); } };
+  },
+  crows(s){
+    const box = s.querySelector('#cfiles');
+    const F = [['systems/critters.js', 322, 1, 'new'], ['components/critter.js', 16, 1, 'new'], ['main.js', 1, 1], ['index.html', 2, 1], ['systems/render.js', 51, 0], ['util.js', 24, 0], ['maps/campus.js', 14, 0], ['entities/props.js', 2, 0], ['setup.js', 2, 0], ['demo/pixellab.html', 2, 0]];
+    box.innerHTML = F.map(([f, n, k, nw]) => `<div class="cf${k ? ' key' : ''}"><span>${f}${nw ? ' (new)' : ''}</span><span class="tr"><i data-w="${Math.max(1.5, n / 322 * 100)}"></i></span><b>+${n}</b></div>`).join('');
+    requestAnimationFrame(() => requestAnimationFrame(() => box.querySelectorAll('i').forEach((e, i) => { e.style.transitionDelay = (0.3 + i * .08) + 's'; e.style.width = e.dataset.w + '%'; })));
+    const cv = s.querySelector('#crcv'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+    const B = []; for (let i = 0; i < 9; i++) B.push({ x: -40 - i * 90, y: 60 + (i * 53) % 260, v: 70 + (i * 17) % 40, g: i % 3 === 2, ph: i * .37 });
+    const L = Loop((dt, t) => {
+      ctx.imageSmoothingEnabled = false; grass(ctx, W, H, 64);
+      B.forEach(b => { b.x += b.v * dt; if (b.x > W + 60) b.x = -60;
+        const sh = b.g ? 'gull_fly' : 'crow_fly', fw = b.g ? 24 : 16, fh = b.g ? 18 : 14, fps = b.g ? 6 : 10, S = 3;
+        const fr = Math.floor((t / 1000 + b.ph) * fps) % 6;
+        ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(b.x + fw * S / 2, b.y + 70, fw, 5, 0, 0, 7); ctx.fill();
+        if (SP(sh).complete) ctx.drawImage(SP(sh), fr * fw, 0, fw, fh, b.x, b.y, fw * S, fh * S); });
+    });
+    L.start(); return { stop(){ L.stop(); } };
+  },
+  where(s){
+    const c = Clock(), rows = [...s.querySelectorAll('#wtree div')], q = s.querySelector('#wq'), a = s.querySelector('#wa');
+    const Q = [['What moves the square?', 'systems/movement.js', 'movement.js', 'systems/'], ['What makes the ball fall?', 'systems/gravity.js', 'gravity.js', 'systems/'], ['Where is the ball built?', 'entities/ball.js', 'ball.js', 'entities/'], ['In what order do the systems run?', 'main.js', 'main.js', null], ['What does a velocity hold?', 'components/velocity.js', 'velocity.js', 'components/']];
+    function find(name, dir){ let inDir = dir === null; for (const r of rows) { const t = r.textContent.trim(); if (r.classList.contains('d')) inDir = t === dir; else if (inDir && t === name) return r; } return null; }
+    function run(){
+      c.clear();
+      Q.forEach(([qq, path, name, dir], i) => {
+        c.at(i * 3200, () => { rows.forEach(r => r.classList.remove('lit')); q.style.opacity = 0; a.style.opacity = 0; });
+        c.at(i * 3200 + 300, () => { q.textContent = qq; q.style.opacity = 1; });
+        c.at(i * 3200 + 1300, () => { const r = find(name, dir); if (r) r.classList.add('lit'); a.querySelector('span').textContent = path; a.style.opacity = 1; });
+      });
+      c.at(Q.length * 3200, run);
+    }
+    q.style.opacity = 0; a.style.opacity = 0; run(); return { stop(){ c.clear(); } };
+  },
+  readmd(s){
+    const c = Clock(), t = s.querySelector('#mdterm'), hs = [...s.querySelectorAll('.cmd .h2[data-h]')];
+    const days = ['November 14', 'December 6', 'December 8'];
+    let k = 0;
+    function run(){
+      c.clear(); hs.forEach(h => h.classList.remove('lit'));
+      t.innerHTML = `<div class="top">Claude Code · a new session · ${days[k % days.length]}</div><div style="color:#8f89a3">(knows nothing about the game yet)</div>`;
+      const add = (ms, h) => c.at(ms, () => t.insertAdjacentHTML('beforeend', h));
+      add(1000, '<div><span class="rd">reads</span> CLAUDE.md</div>');
+      c.at(1300, () => hs.forEach(h => h.classList.add('lit')));
+      add(2300, '<div><span class="rd">reads</span> DEVLOG.md, the top entry</div>');
+      add(3200, '<div><span class="rd">reads</span> DEVPLAN.md, the active stage</div>');
+      add(4300, '<div class="ok">knows the rules and where the work stopped</div>');
+      c.at(8000, () => { k++; run(); });
+    }
+    run(); return { stop(){ c.clear(); } };
+  },
+  rulesA(s){ return ruleSlide(s); },
+  rulesB(s){ return ruleSlide(s); },
+  gap(s){
+    const c = Clock(), q = [...s.querySelectorAll('.go2')];
+    q.forEach(e => e.classList.remove('in'));
+    q.forEach((e, i) => c.at(900 + i * 900, () => e.classList.add('in')));
+    return { stop(){ c.clear(); } };
+  },
+  newgame(s){
+    const c = Clock(), ls = [...s.querySelectorAll('#ngterm > div')].slice(2);
+    ls.forEach(e => { e.style.opacity = 0; e.style.transition = 'opacity .4s'; });
+    ls.forEach((e, i) => c.at(500 + i * 450, () => e.style.opacity = 1));
+    return { stop(){ c.clear(); } };
+  }
+};
+/* Prompts appear one by one, then the rules they led to. */
+function ruleSlide(s){
+  const c = Clock(), m = [...s.querySelectorAll('.tl .msg')], r = [...s.querySelectorAll('.rules .rl')];
+  m.forEach(e => e.classList.add('hide')); r.forEach(e => e.classList.remove('in'));
+  m.forEach((e, i) => c.at(300 + i * 1300, () => e.classList.remove('hide')));
+  const t0 = 300 + m.length * 1300 + 400;
+  r.forEach((e, i) => c.at(t0 + i * 350, () => e.classList.add('in')));
+  return { stop(){ c.clear(); } };
+}
+
+/* ---------- Runtime (as in the earlier decks, plus FX-driven builds) ---------- */
+const BSTEPS = { ball: 5 };
+const maxB = s => Math.max(0, ...[...s.querySelectorAll('[data-b]')].map(e => +e.dataset.b), BSTEPS[s.dataset.fx] || 0);
+function applyBuild(){
+  const s = slides[at];
+  s.querySelectorAll("[data-b]").forEach(e => e.classList.toggle("b-on", +e.dataset.b <= build));
+  if (cur && cur.build) cur.build(build);
+}
+function show(i, b){
+  if (cur && cur.stop) cur.stop(); cur = null;
+  slides.forEach(s => { s.classList.remove('on'); s.querySelectorAll('video').forEach(v => v.pause()); });
+  at = i; const s = slides[at];
+  void s.offsetWidth; s.classList.add('on');
+  s.querySelectorAll('video').forEach(v => { v.currentTime = 0; v.play().catch(() => {}); });
+  if (s.dataset.fx && FX[s.dataset.fx]) cur = FX[s.dataset.fx](s) || {};
+  build = b === 'end' ? maxB(s) : 0;
+  applyBuild();
+  document.getElementById('num').textContent = (at + 1) + ' / ' + slides.length;
+  document.getElementById('barfill').style.width = ((at + 1) / slides.length * 100) + '%';
+  [...document.querySelectorAll('#toclist li[data-i]')].forEach(li => li.classList.toggle('here', +li.dataset.i === at));
+  try { history.replaceState(null, '', '#' + (at + 1)); } catch (e) {}
+}
+function go(d){
+  const s = slides[at];
+  if (d > 0 && build < maxB(s)) { build++; applyBuild(); return; }
+  if (d < 0 && build > 0) { build--; applyBuild(); return; }
+  const n = at + d; if (n < 0 || n >= slides.length) return;
+  show(n, d < 0 ? 'end' : 0);
+}
+const tl = document.getElementById('toclist'), toc = document.getElementById('toc');
+slides.forEach((s, i) => {
+  if (s.dataset.part) { const p = document.createElement('li'); p.className = 'part'; p.textContent = s.dataset.part; tl.appendChild(p); }
+  const li = document.createElement('li'); li.dataset.i = i;
+  const say = s.querySelector('.say');
+  li.innerHTML = '<button><span class="n">' + (i + 1) + '</span><span></span></button>';
+  li.querySelector('span:last-child').textContent = say ? say.textContent.trim() : 'Slide ' + (i + 1);
+  li.firstChild.onclick = () => { show(i, 0); toc.hidden = true; };
+  tl.appendChild(li);
+});
+document.getElementById('btoc').onclick = () => { toc.hidden = !toc.hidden; };
+document.getElementById('bprev').onclick = () => go(-1);
+document.getElementById('bnext').onclick = () => go(1);
+document.getElementById('turnok').onclick = () => document.body.classList.add('turned');
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  switch (e.key) {
+    case 'ArrowRight': case 'ArrowDown': case ' ': case 'PageDown': e.preventDefault(); go(1); break;
+    case 'ArrowLeft': case 'ArrowUp': case 'PageUp': e.preventDefault(); go(-1); break;
+    case 'Home': show(0, 0); break;
+    case 'End': show(slides.length - 1, 'end'); break;
+    case 't': case 'T': toc.hidden = !toc.hidden; break;
+    case 'Escape': toc.hidden = true; break;
+    case 'r': case 'R': show(at, 0); break;
+    case 'b': case 'B': document.body.classList.toggle('blank'); break;
+    case 'f': case 'F': if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); break;
+  }
+});
+const fromHash = () => { const h = parseInt(location.hash.slice(1), 10); return h > 0 && h <= slides.length ? h - 1 : 0; };
+addEventListener('hashchange', () => { const i = fromHash(); if (i !== at) show(i, 0); });
+show(fromHash(), 0);
+})();
+</script>
+</body>
+</html>
